@@ -47,8 +47,10 @@ public static partial class MarkdownToRml
         return sb.ToString();
     }
 
+    // Braces too: RmlUi rejects a whole fragment that holds a stray {{ or }} (data-expression syntax).
     private static string Esc(string s) =>
-        s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+        s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;")
+            .Replace("{", "&#123;").Replace("}", "&#125;");
 
     [GeneratedRegex(@"^ {0,3}(#{1,6})\s+(.*?)(\s+#+)?\s*$")]
     private static partial Regex HeadingRx();
