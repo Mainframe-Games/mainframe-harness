@@ -164,7 +164,6 @@ internal sealed partial class HarnessUi
                 {
                     RenderHeader();
                     RenderChanges();
-                    RefreshRecent(project);
                 }
             }
         });

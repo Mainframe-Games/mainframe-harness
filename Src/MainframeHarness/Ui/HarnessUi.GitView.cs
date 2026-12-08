@@ -46,7 +46,6 @@ internal sealed partial class HarnessUi
             {
                 ReportResult(r, "Initialized a Git repository");
                 RefreshStatus(p);
-                RenderGitPanel();
                 RenderProjects();
             });
         });

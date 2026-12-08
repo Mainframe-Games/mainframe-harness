@@ -398,6 +398,7 @@ internal sealed partial class HarnessUi
         var active = p?.Active;
         RenderSessionTabs(p);
         RenderAttachments();
+        RenderSessionPanel();
 
         // Replacing the transcript's RML puts RmlUi's scroll back at the top, so a reader who scrolled up is left
         // alone: new output waits until they come back to the end. Anything the reader asked for (force) renders now.
@@ -553,14 +554,16 @@ internal sealed partial class HarnessUi
         return sb.ToString();
     }
 
-    private static string ToolLine(TranscriptItem item)
+    /// <summary>A tool call's argument without its name: "Bash  just test" becomes "just test".</summary>
+    private static string ToolArg(TranscriptItem item)
     {
         var summary = (item.ToolSummary ?? "").Replace(Home, "~", StringComparison.Ordinal);
         var name = item.ToolName ?? "";
-        if (name.Length > 0 && summary.StartsWith(name, StringComparison.Ordinal))
-            summary = summary[name.Length..].TrimStart();
-        return $"<b>{Markup.E(name)}</b> {Markup.E(Markup.Trim(summary, 140))}";
+        return name.Length > 0 && summary.StartsWith(name, StringComparison.Ordinal) ? summary[name.Length..].TrimStart() : summary;
     }
+
+    private static string ToolLine(TranscriptItem item) =>
+        $"<b>{Markup.E(item.ToolName ?? "")}</b> {Markup.E(Markup.Trim(ToolArg(item), 140))}";
 
     private void AppendTool(StringBuilder sb, TranscriptItem item)
     {

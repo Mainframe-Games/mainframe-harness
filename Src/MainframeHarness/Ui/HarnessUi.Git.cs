@@ -7,7 +7,6 @@ internal sealed partial class HarnessUi
 {
     private (string Path, bool Staged)? _selectedChange;
     private FileDiff? _selectedDiff;
-    private DateTime _lastGitPanelRender;
 
     private void RegisterGitActions(Action<string, Action<string?>> on)
     {
@@ -81,7 +80,6 @@ internal sealed partial class HarnessUi
             if (r.Success) { if (success is not null) SetStatus(success); after?.Invoke(); }
             else SetStatus(r.Message.Length > 0 ? r.Message : r.CommandLine, error: true);
             RefreshStatus(p);
-            RefreshRecent(p);
             LoadSelectedDiff();
             if (refreshPr) RefreshPullRequest(p);
             if (_gitViewOpen) RefreshGitView();
@@ -98,22 +96,12 @@ internal sealed partial class HarnessUi
         });
     }
 
-    /// <summary>Redraws the staged/unstaged lists wherever they are showing.</summary>
+    /// <summary>Redraws the staged and unstaged lists; they live in the Git view's working-tree row.</summary>
     private void RenderChanges()
     {
         if (_gitViewOpen)
             RenderCommitDetail();
-        else
-            RenderGitPanel();
     }
-
-    private void RefreshRecent(ProjectState p)
-    {
-        if (p.IsGit) RefreshRecentLog(p);
-    }
-
-    private void RefreshRecentLog(ProjectState p) =>
-        _ui.Run(() => p.Git.LogAsync(6, allRefs: false), log => { p.Recent = log; if (p == _current) RenderGitPanel(); });
 
     private void RefreshPullRequest(ProjectState p)
     {
@@ -129,7 +117,7 @@ internal sealed partial class HarnessUi
             p.PullRequest = r.pr;
             p.Checks = r.checks;
             RenderProjects();
-            if (p == _current) { RenderGitPanel(); RenderWorkflow(); }
+            if (p == _current) RenderWorkflow();
         });
     }
 
@@ -137,69 +125,6 @@ internal sealed partial class HarnessUi
     {
         if (_current is { } p && (DateTime.UtcNow - p.PrTime).TotalSeconds > 60)
             RefreshPullRequest(p);
-        if ((DateTime.UtcNow - _lastGitPanelRender).TotalSeconds > 30)
-            RenderGitPanel(); // relative times
-    }
-
-    private void RenderGitPanel()
-    {
-        _lastGitPanelRender = DateTime.UtcNow;
-        var p = _current;
-        var s = p?.Status;
-        var sb = new StringBuilder();
-        if (p is not null && !p.IsGit)
-        {
-            SetRml("side-git", $"<div class=\"empty-title\">This folder is not a Git repository.</div><div class=\"row\" style=\"justify-content: center;\"><div class=\"btn\" {Markup.Act("git-init")}>{Markup.Icon("branch")}Initialize Git</div></div>");
-            return;
-        }
-
-        if (p is null || s is null)
-        {
-            SetRml("side-git", "<div class=\"dim\">Reading git status…</div>");
-            return;
-        }
-
-        var track = s.Upstream is null ? "no upstream" : $"{Markup.AheadBehind(s.Ahead, s.Behind)} · {s.Upstream}";
-        sb.Append($"<div class=\"row\"><div class=\"mono c-amber spacer ellipsis\">{Markup.E(s.IsDetached ? "detached HEAD" : s.Branch)}</div><div class=\"mono small dim\">{Markup.E(track)}</div></div>");
-
-        var staged = s.Entries.Where(e => e.IsStaged).ToList();
-        var unstaged = s.Entries.Where(e => e.IsUnstaged || e.IsUntracked).ToList();
-        if (staged.Count > 0)
-        {
-            sb.Append($"<div class=\"row label\"><div class=\"spacer\">STAGED · {staged.Count}</div><div class=\"btn\" style=\"height: 20dp; font-size: 10dp;\" {Markup.Act("unstage-all")}>Unstage all</div></div>");
-            foreach (var e in staged)
-                AppendChange(sb, e, staged: true);
-        }
-
-        sb.Append($"<div class=\"row label\"><div class=\"spacer\">CHANGES · {unstaged.Count}</div>");
-        if (unstaged.Count > 0)
-            sb.Append($"<div class=\"btn\" style=\"height: 20dp; font-size: 10dp;\" {Markup.Act("stage-all")}>Stage all</div>");
-        sb.Append("</div>");
-        foreach (var e in unstaged.Take(300))
-            AppendChange(sb, e, staged: false);
-        if (unstaged.Count == 0 && staged.Count == 0)
-            sb.Append("<div class=\"dim\">Working tree clean.</div>");
-
-        // Pull request and CI
-        if (p.PullRequest is { } pr)
-        {
-            var sum = CheckSummary.From(p.Checks);
-            var cls = sum.Overall switch { "pass" => "c-green", "fail" => "c-red", "pending" => "c-amber", _ => "dim" };
-            sb.Append($"<div class=\"card\" {Markup.Act("open-url", pr.Url)}><div class=\"row\"><div class=\"spacer ellipsis\" style=\"font-weight: bold;\">PR {pr.Number} · {Markup.E(pr.Title)}</div><div class=\"{cls} small\">CI {Markup.E(sum.Overall)}</div></div>");
-            sb.Append($"<div class=\"mono small dim\">{sum.Passed} passed · {sum.Failed} failed · {sum.Pending} pending</div>");
-            foreach (var c in p.Checks.Take(8))
-            {
-                var mark = c.Bucket switch { "pass" => Markup.Ok, "fail" or "cancel" => Markup.Fail, "pending" => Markup.Pending, _ => "<span class=\"dim\">–</span>" };
-                sb.Append($"<div class=\"mono small ellipsis\">{mark} {Markup.E(c.Name)}</div>");
-            }
-
-            sb.Append("</div>");
-        }
-
-        sb.Append($"<div class=\"row label\" style=\"margin-top: 8dp;\"><div class=\"spacer\">HISTORY · {Markup.E(s.Branch ?? "HEAD")}</div><div class=\"md-link\" {Markup.Act("show-git-view")}>Graph, branches, worktrees</div></div>");
-        foreach (var c in p.Recent)
-            sb.Append($"<div class=\"hist row\" {Markup.Act("show-git-view")}><div class=\"ring\"></div><div class=\"spacer ellipsis\">{Markup.E(c.Subject)}</div><div class=\"mono small dim\" style=\"margin-left: 8dp;\">{c.ShortSha}</div></div>");
-        SetRml("side-git", sb.ToString());
     }
 
     private void AppendChange(StringBuilder sb, StatusEntry e, bool staged)

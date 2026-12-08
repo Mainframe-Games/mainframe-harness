@@ -85,12 +85,12 @@
     <div id="split-side" class="split-v" data-split="side"></div>
     <div id="side-panel">
       <div id="side-tabs" class="row">
-        <div class="ptab sel" data-action="side-tab" data-arg="git">Git</div>
+        <div class="ptab sel" data-action="side-tab" data-arg="session">Session</div>
         <div class="ptab" data-action="side-tab" data-arg="docs">Docs</div>
         <div class="ptab" data-action="side-tab" data-arg="flow">Workflow</div>
         <div class="ptab" data-action="side-tab" data-arg="term">Terminal</div>
       </div>
-      <div id="side-git" class="pbody"></div>
+      <div id="side-session" class="pbody"></div>
       <div id="side-docs" class="pbody hidden"></div>
       <div id="side-flow" class="pbody hidden"></div>
       <div id="side-term" class="hidden">

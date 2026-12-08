@@ -50,7 +50,7 @@ internal sealed partial class HarnessUi
             ("View", [
                 new("Git View", "toggle-git-view", "g"),
                 MenuEntry.Separator,
-                new("Git Panel", "side-git", "1"),
+                new("Session Panel", "side-session", "1"),
                 new("Docs Panel", "side-docs", "2"),
                 new("Workflow Panel", "side-flow", "3"),
                 MenuEntry.Separator,
@@ -90,7 +90,7 @@ internal sealed partial class HarnessUi
         on("workspace", arg => { if (arg is not null) SwitchWorkspace(arg); });
         on("close-session", _ => { if (_current is { ActiveSession: >= 0 } p) _actions["session-close"](p.ActiveSession.ToString(System.Globalization.CultureInfo.InvariantCulture)); });
         on("toggle-git-view", _ => _actions[_gitViewOpen ? "hide-git-view" : "show-git-view"](null));
-        on("side-git", _ => _actions["side-tab"]("git"));
+        on("side-session", _ => _actions["side-tab"]("session"));
         on("side-docs", _ => _actions["side-tab"]("docs"));
         on("side-flow", _ => _actions["side-tab"]("flow"));
         on("jump", _ => GetElementById("jump")?.Focus());

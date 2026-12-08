@@ -1,5 +1,6 @@
 using System.Text;
 using MainframeHarness.Core.Docs;
+using MainframeHarness.Core.Git;
 using MainframeHarness.Core.Launch;
 using MainframeHarness.Core.Workflow;
 
@@ -174,7 +175,10 @@ internal sealed partial class HarnessUi
             sb.Append($"<div class=\"stage {cls}\">{s}</div>");
         }
 
-        sb.Append("</div><div class=\"label\" style=\"margin-top: 12dp;\">GATES · click to run</div>");
+        sb.Append("</div>");
+
+        AppendPullRequest(sb, p);
+        sb.Append("<div class=\"label\" style=\"margin-top: 12dp;\">GATES · click to run</div>");
         foreach (var gate in wf.Gates)
             sb.Append($"<div class=\"gate row\" {Markup.Act("run-gate", gate)}>{Markup.Icon("play", "ic-sm c-green")}<div style=\"margin-left: 8dp;\" class=\"ellipsis\">{Markup.E(gate)}</div></div>");
         if (wf.Gates.Count == 0)
@@ -194,6 +198,25 @@ internal sealed partial class HarnessUi
         if (wf.MilestonesPath is { } ms)
             sb.Append($"<div class=\"doc-link row\" {Markup.Act("open-doc", ms)}>{Markup.Icon("file")}<div style=\"margin-left: 8dp;\">Milestones</div></div>");
         SetRml("side-flow", sb.ToString());
+    }
+
+    /// <summary>The open pull request and its CI, the one thing the Git side panel showed that nothing else did.</summary>
+    private static void AppendPullRequest(StringBuilder sb, ProjectState p)
+    {
+        if (p.PullRequest is not { } pr)
+            return;
+        var sum = CheckSummary.From(p.Checks);
+        var cls = sum.Overall switch { "pass" => "c-green", "fail" => "c-red", "pending" => "c-amber", _ => "dim" };
+        sb.Append($"<div class=\"card\" {Markup.Act("open-url", pr.Url)}><div class=\"row\"><div class=\"spacer ellipsis\" style=\"font-weight: bold;\">PR {pr.Number} · {Markup.E(pr.Title)}</div>")
+          .Append($"<div class=\"{cls} small\">CI {Markup.E(sum.Overall)}</div></div>")
+          .Append($"<div class=\"mono small dim\">{sum.Passed} passed · {sum.Failed} failed · {sum.Pending} pending</div>");
+        foreach (var c in p.Checks.Take(8))
+        {
+            var mark = c.Bucket switch { "pass" => Markup.Ok, "fail" or "cancel" => Markup.Fail, "pending" => Markup.Pending, _ => "<span class=\"dim\">–</span>" };
+            sb.Append($"<div class=\"mono small ellipsis\">{mark} {Markup.E(c.Name)}</div>");
+        }
+
+        sb.Append("</div>");
     }
 
     private static void AppendRecipesHint(StringBuilder sb, ProjectState? p)

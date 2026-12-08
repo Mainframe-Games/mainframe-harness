@@ -19,7 +19,7 @@ internal sealed partial class HarnessUi : UiDocument
     private readonly Dictionary<string, Action<string?>> _actions = new(StringComparer.Ordinal);
     private string _status = "";
     private DateTime _statusTime;
-    private string _sideTab = "git";
+    private string _sideTab = "session";
     private bool _gitViewOpen;
 
     public HarnessUi(HarnessApp app, HarnessOptions options)
@@ -113,7 +113,7 @@ internal sealed partial class HarnessUi : UiDocument
     private void RegisterActions()
     {
         void On(string name, Action<string?> handler) => _actions[name] = handler;
-        On("side-tab", arg => { _sideTab = arg ?? "git"; ApplyViewState(); });
+        On("side-tab", arg => { _sideTab = arg ?? "session"; ApplyViewState(); });
         On("show-git-view", _ =>
         {
             if (_current is { IsGit: false }) { SetStatus("Not a Git repository: use Initialize Git in the Git panel."); return; }
@@ -127,6 +127,7 @@ internal sealed partial class HarnessUi : UiDocument
         RegisterProjectActions(On);
         RegisterSessionActions(On);
         RegisterGitActions(On);
+        RegisterSessionPanelActions(On);
         RegisterGitViewActions(On);
         RegisterDocsActions(On);
         RegisterJustActions(On);
@@ -313,7 +314,7 @@ internal sealed partial class HarnessUi : UiDocument
         SetHidden("side-panel", _gitViewOpen);
         SetHidden("sidebar", _gitViewOpen);
         SetHidden("git-view", !_gitViewOpen);
-        SetHidden("side-git", _sideTab != "git");
+        SetHidden("side-session", _sideTab != "session");
         SetHidden("side-docs", _sideTab != "docs");
         SetHidden("side-flow", _sideTab != "flow");
         SetHidden("side-term", _sideTab != "term");
