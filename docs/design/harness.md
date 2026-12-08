@@ -56,7 +56,7 @@ It has failed, even if it works, if:
 
 ### Main window
 
-![Main window with the Git tab](../images/harness-main.png)
+![Main window with the Session tab](../images/harness-main.png)
 
 - **Top bar:** jump-to search (⌘K: projects, files, docs, `just` recipes) and the weekly Claude usage meter.
 - **Projects (left):** every repository, its branch, and a dot for changed files or an open PR.
@@ -64,11 +64,15 @@ It has failed, even if it works, if:
   **Terminal**, **Finder**, and a `just` recipe runner.
 - **Centre:** one tab per Claude Code session (working, needs you, or idle), the transcript with collapsed tool calls
   and the plan, and the composer: model, permission mode, attached files, the dictation button and send.
-- **Side panel (right):** three tabs.
-  - **Git:** changed files with hunk staging, the diff, commit message, Commit / Push / Open PR, the PR's CI checks, and
-    recent history with a link to the Git view.
+- **Side panel (right):** four tabs.
+  - **Session:** what the live session runs with — model, permission mode, cost, how full its context window is, and
+    the working directory — and what it is doing: running subagents and background tasks, the skills it has used, the
+    memory files it loaded, and any MCP server that did not connect. It reads the session's own `system/init` and turn
+    results; nothing here is polled.
   - **Docs:** the pinned project docs, rendered.
-  - **Workflow:** the workflow stage, the project's gates as runnable `just` commands, and what waits on the owner.
+  - **Workflow:** the workflow stage, the project's gates as runnable `just` commands, the open PR and its CI, and what
+    waits on the owner.
+  - **Terminal:** the project's login shell.
 
 ![Workflow tab while dictating](../images/harness-workflow-dictation.png)
 
@@ -182,7 +186,7 @@ Per ADR 0290, the harness asks the engine for hooks rather than patching it. Exp
    than cutting the UI down.
 1. **Shell and projects:** project list and status, project header with every Open-in button, the `just` runner,
    Claude sessions with tabs, states and permissions.
-2. **Git side panel:** status, hunk staging, commit, push, open PR, CI card.
+2. **Git view:** status, hunk staging, commit, push, open PR; the CI card sits in the Workflow tab.
 3. **Git view:** graph, refs, worktrees with their sessions, stashes, submodules, commit detail.
 4. **Docs, Workflow and dictation.**
 

@@ -9,7 +9,7 @@ The harness is a desktop app built on [Mainframe Engine](https://github.com/Main
 `Engine` subclass whose whole UI is RmlUi documents, rendered by the engine's Vulkan renderer. It is also the engine's
 toughest dogfood: a tool used all day, full of text, scrolling and live state.
 
-![A Claude Code session in the harness: the transcript with tool calls, the composer, and the Git panel](docs/images/session.png)
+![A Claude Code session in the harness: the transcript with tool calls, the composer, and the Session panel](docs/images/session.png)
 
 ## Why
 
@@ -59,12 +59,19 @@ PR and a Finder window. The harness puts all of that behind one project list:
 - **Dictation:** hold ⌥Space (or click the mic) to record; Whisper transcribes on the device and the text lands in the
   composer for review. It is never sent on its own.
 
+### Session
+
+The **Session** tab is the context of the Claude Code session you are talking to: the model, permission mode and cost,
+how full its context window is, the working directory, the subagents and background tasks running right now, the skills
+it has used this session, the memory files it loaded, and any MCP server that failed or needs authorizing. It is read
+from the session's own output — `system/init` and each turn's result — so it costs nothing and needs no polling.
+
 ### Git
 
 ![Git view: refs and worktrees, the commit graph, commit detail and diff](docs/images/git-view.png)
 
-- **Side panel:** staged and unstaged files, the diff with per-hunk stage and unstage, discard (asks first), commit,
-  push, open or create the PR, the PR's CI checks, and recent history.
+- **Working tree:** the **Uncommitted changes** row at the top of the graph holds the staged and unstaged files, the
+  diff with per-hunk stage and unstage, discard (asks first), and the commit bar: commit, push, open or create the PR.
 - **Git view:** the commit graph with lanes and ref labels; branches with ahead/behind (check out, delete); worktrees
   with **VS Code / Claude / Terminal** buttons and the Claude session running in each; remotes, tags, stashes (apply,
   pop, drop) and submodules; the selected commit's message, files and diff, with **Ask Claude**, **Open on GitHub** and
@@ -86,7 +93,8 @@ PR and a Finder window. The harness puts all of that behind one project list:
 - **Docs:** the project's pinned docs (state, milestones, decisions, proposals, plans, logs, `AGENTS.md`, README),
   markdown rendered in the app, with **Edit** (VS Code) and **Ask Claude** (puts the file in the composer).
 - **Workflow:** for projects that follow the [Mainframe workflow](https://github.com/Mainframe-Games/workflow): the
-  stage, the gates as one-click commands, the proposals waiting on you, and `just state-pending`.
+  stage, the gates as one-click commands, the open PR with its CI checks, the proposals waiting on you, and
+  `just state-pending`.
 
 ![The Docs tab](docs/images/docs-tab.png)
 

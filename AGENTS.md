@@ -53,4 +53,6 @@ just screenshots  # regenerate docs/images (README)
   feeds keys from a hidden input. Its font loads before the document (RmlUi keeps a failed lookup), spaces are `&#160;`
   (RmlUi drops whitespace-only spans), and RmlUi reports no element sizes, so the grid comes from the panel width.
 - `--action name[:arg]` (repeatable) runs any UI action at start: `settings`, `pick-model`, `show-terminal`,
+  `side-tab:session` (the side panel: `session`, `docs`, `flow`, `term`), `select-change:W:<path>` (a working-tree
+  file in the Git view, `S:` for staged),
   `panel-size:sidebar=320`, `type-enter:<input id>=<text>` (a real Return keydown), `drop:<path>` (the Finder-drop path). Use it for screenshots and checks.
