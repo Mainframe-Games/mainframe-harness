@@ -13,6 +13,18 @@ public class SessionTests
     }
 
     [Fact]
+    public void ContextAndUsageSurviveTheTurn()
+    {
+        var s = Feed(Fixtures.FullInit, Fixtures.ResultUsageLine, Fixtures.ResultOk);
+        Assert.Null(s.Context);
+        s.DrainChanges();
+        Assert.Equal("acceptEdits", s.Context!.PermissionMode);
+        Assert.Equal(["ponytail", "superpowers:brainstorming"], s.Context.Skills);
+        Assert.Equal(200000, s.Usage!.ContextWindow);
+        Assert.Equal(29096, s.Usage.ContextTokens);
+    }
+
+    [Fact]
     public void BackgroundBashIsMarked()
     {
         var s = Feed(Fixtures.BashBackground, Fixtures.BashUse);

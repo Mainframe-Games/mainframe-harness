@@ -51,6 +51,12 @@ public sealed class ClaudeSession : IDisposable
     public string? SessionId { get; private set; }
     public SessionState State { get; private set; } = SessionState.Idle;
     public string? Model { get; private set; }
+
+    /// <summary>What the CLI loaded for this session; null until the first turn sends system/init.</summary>
+    public SessionContext? Context { get; private set; }
+
+    /// <summary>The last turn's token usage; null until a result carries one, and never cleared by one that does not.</summary>
+    public ResultUsage? Usage { get; private set; }
     public string Title { get; private set; } = "New session";
     public IReadOnlyList<string> PendingPermissionTools { get; private set; } = [];
     public decimal TotalCostUsd => costBase + processCost;
@@ -192,6 +198,7 @@ public sealed class ClaudeSession : IDisposable
             case SystemInitEvent init:
                 SessionId = init.SessionId ?? SessionId;
                 Model = init.Model ?? Model;
+                Context = init.Context;
                 break;
             case AssistantEvent a:
                 if (a.Model is not null)
@@ -221,6 +228,7 @@ public sealed class ClaudeSession : IDisposable
     {
         SessionId = r.SessionId ?? SessionId;
         processCost = r.TotalCostUsd;
+        Usage = r.Usage ?? Usage;
         var text = $"{r.DurationMs / 1000.0:0.0}s · ${r.TotalCostUsd:0.####}";
         transcript.Add(TranscriptKind.Result, text);
         if (interrupting)
