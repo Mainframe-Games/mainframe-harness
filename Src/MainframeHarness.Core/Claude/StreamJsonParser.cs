@@ -31,9 +31,16 @@ public sealed record UserEvent(IReadOnlyList<ContentBlock> Blocks, bool IsMeta, 
 
 public sealed record PermissionDenial(string ToolName, string? ToolUseId);
 
-/// <summary>The end of a turn.</summary>
+/// <summary>The tokens a turn used, and the model's context window; <see cref="ContextWindow"/> is 0 when unknown.</summary>
+public sealed record ResultUsage(long Input, long Output, long CacheRead, long CacheCreation, int ContextWindow)
+{
+    /// <summary>What the next turn starts with: everything the model read, cached or not.</summary>
+    public long ContextTokens => Input + CacheRead + CacheCreation;
+}
+
+/// <summary>The end of a turn. <paramref name="Usage"/> is null when the line carried no usage.</summary>
 public sealed record ResultEvent(bool IsError, long DurationMs, decimal TotalCostUsd, string? SessionId, string? Text,
-    IReadOnlyList<PermissionDenial> PermissionDenials) : ClaudeEvent;
+    IReadOnlyList<PermissionDenial> PermissionDenials, ResultUsage? Usage = null) : ClaudeEvent;
 
 /// <summary>Raised by the session itself when the child process ends; not a CLI event.</summary>
 internal sealed record ProcessExitedEvent(object? Source, int ExitCode, string StderrTail) : ClaudeEvent;
@@ -124,8 +131,25 @@ public static class StreamJsonParser
                     denials.Add(new PermissionDenial(name, Str(d, "tool_use_id")));
         var cost = root.TryGetProperty("total_cost_usd", out var c) && c.ValueKind == JsonValueKind.Number ? c.GetDecimal() : 0m;
         var dur = root.TryGetProperty("duration_ms", out var d2) && d2.ValueKind == JsonValueKind.Number ? (long)d2.GetDouble() : 0;
-        return new ResultEvent(Flag(root, "is_error"), dur, cost, Str(root, "session_id"), Str(root, "result"), denials);
+        return new ResultEvent(Flag(root, "is_error"), dur, cost, Str(root, "session_id"), Str(root, "result"), denials,
+            ParseUsage(root));
     }
+
+    private static ResultUsage? ParseUsage(JsonElement root)
+    {
+        if (!root.TryGetProperty("usage", out var u) || u.ValueKind != JsonValueKind.Object)
+            return null;
+        var window = 0;
+        if (root.TryGetProperty("modelUsage", out var models) && models.ValueKind == JsonValueKind.Object)
+            foreach (var m in models.EnumerateObject())
+                window = Math.Max(window, (int)Num(m.Value, "contextWindow"));
+        return new ResultUsage(Num(u, "input_tokens"), Num(u, "output_tokens"), Num(u, "cache_read_input_tokens"),
+            Num(u, "cache_creation_input_tokens"), window);
+    }
+
+    private static long Num(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number
+            ? (long)v.GetDouble() : 0;
 
     private static bool Message(JsonElement root, out JsonElement message, out IReadOnlyList<ContentBlock> blocks)
     {
