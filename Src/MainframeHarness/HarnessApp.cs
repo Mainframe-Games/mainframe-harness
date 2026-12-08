@@ -15,6 +15,7 @@ public sealed class HarnessApp : Engine
         : base(new EngineOptions
         {
             GameName = "Mainframe Harness",
+            IconPath = "Assets/Harness/app-icon.png",
             WindowSize = new Vector2D<int>(options.Width, options.Height),
             WindowVisible = !options.Hidden,
             VSync = true,

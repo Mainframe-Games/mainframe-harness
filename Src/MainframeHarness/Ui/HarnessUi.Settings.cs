@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using MainframeHarness.Core.Claude;
 using MainframeHarness.Core.Process;
 
 namespace MainframeHarness.Ui;
@@ -77,22 +78,33 @@ internal sealed partial class HarnessUi
         RenderSettings();
     }
 
-    /// <summary>"claude-opus-5-5" → "Opus 5.5", "claude-haiku-4-5-20251001" → "Haiku 4.5", aliases capitalised.</summary>
-    private static string ModelName(string? model)
+    private string? _defaultModelProbe;
+    private bool _defaultModelProbed;
+
+    /// <summary>
+    /// The model a choice runs as, named for people: the active session's own report, else what the CLI last reported
+    /// for that choice, else (for the default) $ANTHROPIC_MODEL / ~/.claude/settings.json / the newest stored session.
+    /// </summary>
+    private string ModelLabel(string? choice)
     {
-        if (string.IsNullOrEmpty(model)) return "Default";
-        if (Models.FirstOrDefault(m => m.Id == model) is { Name: { } known } && known.Length > 0 && model.Length > 0) return known;
-        var m = Regex.Match(model, @"^claude-([a-z]+)-(\d+)-(\d+)");
-        return m.Success ? $"{CultureInfo.InvariantCulture.TextInfo.ToTitleCase(m.Groups[1].Value)} {m.Groups[2].Value}.{m.Groups[3].Value}" : model;
+        var key = choice ?? "";
+        if (_settings.ResolvedModels.TryGetValue(key, out var seen)) return ClaudeModels.DisplayName(seen);
+        if (key.Length > 0) return ClaudeModels.DisplayName(ClaudeModels.Resolve(key));
+        if (!_defaultModelProbed)
+        {
+            _defaultModelProbed = true;
+            _defaultModelProbe = ClaudeModels.ConfiguredDefault() is { } configured ? ClaudeModels.Resolve(configured) : ClaudeModels.LastUsed();
+        }
+
+        return _defaultModelProbe is { } d ? ClaudeModels.DisplayName(d) : "Default";
     }
 
     private void RenderModel()
     {
-        var active = _current?.Active;
-        var label = ModelName(_settings.Model);
-        // The model the running session reported (system init), when it differs from the choice: "Default (Opus 5.5)".
-        if (active?.Model is { } running && ModelName(running) is var actual && actual != label)
-            label = actual.StartsWith(label, StringComparison.Ordinal) ? actual : $"{label} ({actual})";
+        // The running session's report (system init) is the truth; remember it for the choice it ran with.
+        if (_current?.Active is { Model: { } running } active)
+            _settings.ResolvedModels[active.Options.Model ?? ""] = running;
+        var label = ModelLabel(_settings.Model);
         SetRml("model-btn", $"{Markup.Icon("claude", "c-amber")}{Markup.E(label)}");
         SetHidden("model-menu", !_modelMenuOpen);
         if (!_modelMenuOpen) return;
@@ -100,8 +112,9 @@ internal sealed partial class HarnessUi
         foreach (var (id, name, description) in Models)
         {
             var sel = (id.Length == 0 ? null : id) == _settings.Model;
+            var detail = id.Length == 0 ? $"Your Claude Code default: {ModelLabel(null)}" : description;
             sb.Append($"<div class=\"mrow{(sel ? " sel" : "")}\" {Markup.Act("set-model", id)}>")
-              .Append($"<div class=\"mname\">{(sel ? Markup.Ok : "")} {Markup.E(name)}</div><div class=\"dim small\">{Markup.E(description)}</div></div>");
+              .Append($"<div class=\"mname\">{(sel ? Markup.Ok : "")} {Markup.E(name)}</div><div class=\"dim small\">{Markup.E(detail)}</div></div>");
         }
 
         sb.Append($"<div class=\"mrow\" {Markup.Act("custom-model")}><div class=\"mname\">Custom…</div><div class=\"dim small\">Any model id</div></div>")

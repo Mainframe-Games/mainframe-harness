@@ -1,3 +1,5 @@
+<img src="docs/images/logo.png" width="96" align="right" alt="Mainframe Harness logo"/>
+
 # Mainframe Harness
 
 **One window for every project.** Pick a repository, talk or dictate to Claude Code about it, read its docs, run its

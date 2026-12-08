@@ -28,6 +28,9 @@ public sealed class HarnessSettings
 
     /// <summary>Panel sizes in dp by split name (sidebar, side, refs, detail, cdleft).</summary>
     public Dictionary<string, float> PanelSizes { get; set; } = [];
+
+    /// <summary>The model id the CLI last reported for each choice ("" = default, "opus", …), so the picker can name it.</summary>
+    public Dictionary<string, string> ResolvedModels { get; set; } = [];
     public string? Model { get; set; }
     public int WindowWidth { get; set; } = 1280;
     public int WindowHeight { get; set; } = 800;
@@ -51,6 +54,7 @@ public sealed class HarnessSettings
             loaded.OpenSessions ??= [];
             loaded.PermissionMode ??= "auto";
             loaded.PanelSizes ??= [];
+            loaded.ResolvedModels ??= [];
             return loaded;
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
