@@ -1,0 +1,155 @@
+using MainframeHarness.Core.Claude;
+
+namespace MainframeHarness.Core.Tests.Claude;
+
+public class SessionTests
+{
+    private static ClaudeSession Feed(params string[] lines)
+    {
+        var s = new ClaudeSession(new ClaudeSessionOptions { WorkingDirectory = "/tmp/x" });
+        foreach (var l in lines)
+            s.HandleLine(l);
+        return s;
+    }
+
+    [Fact]
+    public void ItemsOnlyChangeInDrain()
+    {
+        var s = Feed(Fixtures.Init, Fixtures.Text);
+        Assert.Empty(s.Items);
+        Assert.Null(s.SessionId);
+        Assert.Equal(2, s.DrainChanges());
+        Assert.Single(s.Items);
+        Assert.Equal("04a8bc69-31c8-4dce-8f41-746c826109cd", s.SessionId);
+        Assert.Equal("claude-haiku-4-5-20251001", s.Model);
+        Assert.True(s.Version >= 2);
+        Assert.Equal(0, s.DrainChanges());
+    }
+
+    [Fact]
+    public void TextAppendsOnlyWithinSameMessage()
+    {
+        var s = Feed(Fixtures.Thinking, Fixtures.Text, Fixtures.Text2, Fixtures.TextOtherMessage);
+        s.DrainChanges();
+        Assert.Equal(["hi there", "again"], s.Items.Select(i => i.Text));
+    }
+
+    [Fact]
+    public void ToolLifecycle()
+    {
+        var s = Feed(Fixtures.ToolUse, Fixtures.BashUse, Fixtures.ToolResultError, Fixtures.ToolResultOk);
+        s.DrainChanges();
+        var write = s.Items[0];
+        Assert.Equal("Write  /tmp/x/a.txt", write.ToolSummary);
+        Assert.Equal(ToolStatus.Error, write.ToolStatus);
+        Assert.Equal(ToolStatus.Ok, s.Items[1].ToolStatus);
+        Assert.Equal("all green", s.Items[1].ToolOutput);
+        Assert.Equal("Bash  just test", s.Items[1].ToolSummary);
+    }
+
+    [Fact]
+    public void ToolOutputIsTrimmed()
+    {
+        var big = new string('z', 9000);
+        var s = Feed(Fixtures.BashUse, $$$"""{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_02","content":"{{{big}}}"}]}}""");
+        s.DrainChanges();
+        Assert.InRange(s.Items[0].ToolOutput!.Length, 4000, 4001);
+    }
+
+    [Fact]
+    public void TodoWriteUpdatesPlanInPlace()
+    {
+        var s = Feed(Fixtures.TodoWrite1, Fixtures.Text, Fixtures.TodoWrite2);
+        s.DrainChanges();
+        Assert.Single(s.Items, i => i.Kind == TranscriptKind.Plan);
+        var plan = s.Items.Single(i => i.Kind == TranscriptKind.Plan);
+        Assert.Equal([new PlanItem("Write file", "completed"), new PlanItem("Test", "in_progress")], plan.PlanItems);
+    }
+
+    [Fact]
+    public void ResultIdleThenNeedsYouOnDenial()
+    {
+        var s = Feed(Fixtures.ResultOk);
+        s.DrainChanges();
+        Assert.Equal(SessionState.Idle, s.State);
+        Assert.Equal(0.0378483m, s.TotalCostUsd);
+        Assert.Equal(TranscriptKind.Result, s.Items[^1].Kind);
+        Assert.Equal("2.5s · $0.0378", s.Items[^1].Text);
+
+        s.HandleLine(Fixtures.ResultDenied);
+        s.DrainChanges();
+        Assert.Equal(SessionState.NeedsYou, s.State);
+        Assert.Equal(["Write"], s.PendingPermissionTools);
+    }
+
+    [Fact]
+    public void ErrorResultNeedsYouWithErrorItem()
+    {
+        var s = Feed(Fixtures.ResultError);
+        s.DrainChanges();
+        Assert.Equal(SessionState.NeedsYou, s.State);
+        Assert.Contains(s.Items, i => i.Kind == TranscriptKind.Error && i.Text == "boom");
+    }
+
+    [Fact]
+    public void ProcessExit()
+    {
+        var s = Feed();
+        s.HandleEvent(new ProcessExitedEvent(null, 0, ""));
+        s.DrainChanges();
+        Assert.Equal(SessionState.Exited, s.State);
+
+        var e = Feed();
+        e.HandleEvent(new ProcessExitedEvent(null, 1, "bad flag"));
+        e.DrainChanges();
+        Assert.Equal(SessionState.Error, e.State);
+        Assert.Equal("bad flag", e.Items[^1].Text);
+
+        var stale = Feed();
+        stale.HandleEvent(new ProcessExitedEvent(new object(), 1, "old"));
+        stale.DrainChanges();
+        Assert.Equal(SessionState.Idle, stale.State);
+    }
+
+    [Fact]
+    public void SendFailureToStartGivesErrorAndTitle()
+    {
+        using var s = new ClaudeSession(new ClaudeSessionOptions { WorkingDirectory = "/tmp", ClaudePath = "/nonexistent/claude" });
+        Assert.Equal("New session", s.Title);
+        s.Send("  " + new string('a', 100));
+        Assert.Equal(TranscriptKind.User, s.Items[0].Kind);
+        Assert.Equal(61, s.Title.Length);
+        Assert.Equal(SessionState.Error, s.State);
+    }
+
+    [Fact]
+    public void ArgsAndUserLine()
+    {
+        var o = new ClaudeSessionOptions { PermissionMode = "plan", Model = "haiku", AllowedTools = ["Edit", "Bash(git *)"] };
+        Assert.Equal(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--permission-mode", "plan",
+            "--model", "haiku", "--resume", "abc", "--allowedTools", "Edit,Bash(git *)"], ClaudeSession.BuildArgs(o, "abc"));
+        using var doc = System.Text.Json.JsonDocument.Parse(ClaudeSession.UserLine("a\"b"));
+        Assert.Equal("a\"b", doc.RootElement.GetProperty("message").GetProperty("content")[0].GetProperty("text").GetString());
+        Assert.Equal("user", doc.RootElement.GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task LiveSession()
+    {
+        if (Environment.GetEnvironmentVariable("HARNESS_LIVE_CLAUDE") != "1")
+            return; // opt-in: starts the real claude and costs quota
+        using var s = new ClaudeSession(new ClaudeSessionOptions { WorkingDirectory = Path.GetTempPath(), Model = "haiku" });
+        s.Send("Reply with the word hi");
+        var end = DateTime.UtcNow.AddSeconds(90);
+        while (s.State == SessionState.Working && DateTime.UtcNow < end)
+        {
+            s.DrainChanges();
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+
+        s.DrainChanges();
+        Assert.Equal(SessionState.Idle, s.State);
+        Assert.Contains(s.Items, i => i.Kind == TranscriptKind.Assistant);
+        Assert.NotNull(s.SessionId);
+    }
+}

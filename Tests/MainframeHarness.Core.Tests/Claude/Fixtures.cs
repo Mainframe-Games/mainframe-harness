@@ -1,0 +1,22 @@
+namespace MainframeHarness.Core.Tests.Claude;
+
+/// <summary>Trimmed lines from real `claude -p --output-format stream-json --verbose` runs (paths replaced by /tmp/x).</summary>
+internal static class Fixtures
+{
+    public const string Init = """{"type":"system","subtype":"init","cwd":"/tmp/x","session_id":"04a8bc69-31c8-4dce-8f41-746c826109cd","tools":["Bash","Edit"],"model":"claude-haiku-4-5-20251001","permissionMode":"default"}""";
+    public const string Thinking = """{"type":"assistant","message":{"model":"claude-haiku-4-5-20251001","id":"msg_A","type":"message","role":"assistant","content":[{"type":"thinking","thinking":"","signature":"EqAL"}],"stop_reason":null},"parent_tool_use_id":null,"session_id":"s1"}""";
+    public const string Text = """{"type":"assistant","message":{"model":"claude-haiku-4-5-20251001","id":"msg_A","type":"message","role":"assistant","content":[{"type":"text","text":"hi"}],"stop_reason":null},"parent_tool_use_id":null,"session_id":"s1"}""";
+    public const string Text2 = """{"type":"assistant","message":{"model":"claude-haiku-4-5-20251001","id":"msg_A","type":"message","role":"assistant","content":[{"type":"text","text":" there"}]},"parent_tool_use_id":null,"session_id":"s1"}""";
+    public const string TextOtherMessage = """{"type":"assistant","message":{"model":"claude-haiku-4-5-20251001","id":"msg_B","type":"message","role":"assistant","content":[{"type":"text","text":"again"}]},"parent_tool_use_id":null,"session_id":"s1"}""";
+    public const string ToolUse = """{"type":"assistant","message":{"model":"claude-haiku-4-5-20251001","id":"msg_A","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"Write","input":{"file_path":"/tmp/x/a.txt","content":"x"},"caller":{"type":"direct"}}]},"parent_tool_use_id":null,"session_id":"s1"}""";
+    public const string BashUse = """{"type":"assistant","message":{"id":"msg_C","role":"assistant","content":[{"type":"tool_use","id":"toolu_02","name":"Bash","input":{"command":"just test\necho done"}}]},"session_id":"s1"}""";
+    public const string ToolResultError = """{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"Claude requested permissions to write to /tmp/x/a.txt, but you haven't granted it yet.","is_error":true,"tool_use_id":"toolu_01"}]},"parent_tool_use_id":null,"session_id":"s1","tool_use_result":"Error: ..."}""";
+    public const string ToolResultOk = """{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_02","type":"tool_result","content":[{"type":"text","text":"all green"}]}]},"session_id":"s1"}""";
+    public const string TodoWrite1 = """{"type":"assistant","message":{"id":"msg_D","role":"assistant","content":[{"type":"tool_use","id":"toolu_03","name":"TodoWrite","input":{"todos":[{"content":"Write file","status":"in_progress","activeForm":"Writing file"},{"content":"Test","status":"pending","activeForm":"Testing"}]}}]},"session_id":"s1"}""";
+    public const string TodoWrite2 = """{"type":"assistant","message":{"id":"msg_E","role":"assistant","content":[{"type":"tool_use","id":"toolu_04","name":"TodoWrite","input":{"todos":[{"content":"Write file","status":"completed"},{"content":"Test","status":"in_progress"}]}}]},"session_id":"s1"}""";
+    public const string ResultOk = """{"type":"result","subtype":"success","is_error":false,"duration_ms":2500,"duration_api_ms":1200,"num_turns":1,"result":"hi","stop_reason":"end_turn","session_id":"04a8bc69-31c8-4dce-8f41-746c826109cd","total_cost_usd":0.0378483,"permission_denials":[]}""";
+    public const string ResultDenied = """{"type":"result","subtype":"success","is_error":false,"duration_ms":12000,"num_turns":3,"result":"Write needs approval","session_id":"04a8bc69-31c8-4dce-8f41-746c826109cd","total_cost_usd":0.061244,"permission_denials":[{"tool_name":"Write","tool_use_id":"toolu_01","tool_input":{"file_path":"/tmp/x/a.txt","content":"x"}},{"tool_name":"Write","tool_use_id":"toolu_01b","tool_input":{}}]}""";
+    public const string ResultError = """{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":100,"result":"boom","session_id":"s1","total_cost_usd":0.01,"permission_denials":[]}""";
+    public const string RateLimit = """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","rateLimitType":"seven_day","utilization":0.8},"session_id":"s1"}""";
+    public const string Garbage = "not json {{";
+}

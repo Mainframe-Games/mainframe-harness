@@ -1,0 +1,130 @@
+using System.Text.Json;
+
+namespace MainframeHarness.Core.Claude;
+
+/// <summary>One parsed line of Claude Code's stream-json output (or of a stored session .jsonl).</summary>
+public abstract record ClaudeEvent;
+
+public abstract record ContentBlock;
+public sealed record TextBlock(string Text) : ContentBlock;
+public sealed record ThinkingBlock(string Text) : ContentBlock;
+public sealed record ToolUseBlock(string Id, string Name, JsonElement Input) : ContentBlock;
+public sealed record ToolResultBlock(string ToolUseId, string Content, bool IsError) : ContentBlock;
+
+/// <summary>system/init: the session id and model.</summary>
+public sealed record SystemInitEvent(string? SessionId, string? Model) : ClaudeEvent;
+
+/// <summary>An assistant message (the CLI sends one event per content block, all with the same message id).</summary>
+public sealed record AssistantEvent(string? MessageId, string? Model, IReadOnlyList<ContentBlock> Blocks, bool IsMeta, bool IsSidechain) : ClaudeEvent;
+
+/// <summary>A user message: tool results in a live stream, user text in a stored file.</summary>
+public sealed record UserEvent(IReadOnlyList<ContentBlock> Blocks, bool IsMeta, bool IsSidechain) : ClaudeEvent;
+
+public sealed record PermissionDenial(string ToolName, string? ToolUseId);
+
+/// <summary>The end of a turn.</summary>
+public sealed record ResultEvent(bool IsError, long DurationMs, decimal TotalCostUsd, string? SessionId, string? Text,
+    IReadOnlyList<PermissionDenial> PermissionDenials) : ClaudeEvent;
+
+/// <summary>Raised by the session itself when the child process ends; not a CLI event.</summary>
+internal sealed record ProcessExitedEvent(object? Source, int ExitCode, string StderrTail) : ClaudeEvent;
+
+public static class StreamJsonParser
+{
+    /// <summary>Parses one line. Unknown event types, unusable lines and garbage give null; never throws.</summary>
+    public static ClaudeEvent? Parse(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line) || line[0] != '{')
+            return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return null;
+            return Str(root, "type") switch
+            {
+                "system" => Str(root, "subtype") == "init" ? new SystemInitEvent(Str(root, "session_id"), Str(root, "model")) : null,
+                "assistant" => Message(root, out var m, out var blocks)
+                    ? new AssistantEvent(Str(m, "id"), Str(m, "model"), blocks, Flag(root, "isMeta"), Sidechain(root)) : null,
+                "user" => Message(root, out _, out var blocks)
+                    ? new UserEvent(blocks, Flag(root, "isMeta"), Sidechain(root)) : null,
+                "result" => ParseResult(root),
+                _ => null,
+            };
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or OverflowException)
+        {
+            return null;
+        }
+    }
+
+    private static ResultEvent ParseResult(JsonElement root)
+    {
+        var denials = new List<PermissionDenial>();
+        if (root.TryGetProperty("permission_denials", out var arr) && arr.ValueKind == JsonValueKind.Array)
+            foreach (var d in arr.EnumerateArray())
+                if (d.ValueKind == JsonValueKind.Object && Str(d, "tool_name") is { } name)
+                    denials.Add(new PermissionDenial(name, Str(d, "tool_use_id")));
+        var cost = root.TryGetProperty("total_cost_usd", out var c) && c.ValueKind == JsonValueKind.Number ? c.GetDecimal() : 0m;
+        var dur = root.TryGetProperty("duration_ms", out var d2) && d2.ValueKind == JsonValueKind.Number ? (long)d2.GetDouble() : 0;
+        return new ResultEvent(Flag(root, "is_error"), dur, cost, Str(root, "session_id"), Str(root, "result"), denials);
+    }
+
+    private static bool Message(JsonElement root, out JsonElement message, out IReadOnlyList<ContentBlock> blocks)
+    {
+        blocks = [];
+        message = default;
+        if (!root.TryGetProperty("message", out message) || message.ValueKind != JsonValueKind.Object
+            || !message.TryGetProperty("content", out var content))
+            return false;
+        var list = new List<ContentBlock>();
+        if (content.ValueKind == JsonValueKind.String)
+            list.Add(new TextBlock(content.GetString() ?? ""));
+        else if (content.ValueKind == JsonValueKind.Array)
+            foreach (var b in content.EnumerateArray())
+                if (Block(b) is { } block)
+                    list.Add(block);
+        blocks = list;
+        return true;
+    }
+
+    private static ContentBlock? Block(JsonElement b)
+    {
+        if (b.ValueKind != JsonValueKind.Object)
+            return null;
+        switch (Str(b, "type"))
+        {
+            case "text": return new TextBlock(Str(b, "text") ?? "");
+            case "thinking": return new ThinkingBlock(Str(b, "thinking") ?? "");
+            case "tool_use":
+                var input = b.TryGetProperty("input", out var i) ? i.Clone() : default;
+                return new ToolUseBlock(Str(b, "id") ?? "", Str(b, "name") ?? "", input);
+            case "tool_result":
+                return new ToolResultBlock(Str(b, "tool_use_id") ?? "", ResultText(b), Flag(b, "is_error"));
+            default: return null;
+        }
+    }
+
+    // tool_result content is a string or an array of {type:text,text} blocks.
+    private static string ResultText(JsonElement b)
+    {
+        if (!b.TryGetProperty("content", out var c))
+            return "";
+        if (c.ValueKind == JsonValueKind.String)
+            return c.GetString() ?? "";
+        if (c.ValueKind != JsonValueKind.Array)
+            return "";
+        return string.Join("\n", c.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object && Str(x, "type") == "text")
+            .Select(x => Str(x, "text") ?? ""));
+    }
+
+    private static bool Sidechain(JsonElement root) =>
+        Flag(root, "isSidechain") || (root.TryGetProperty("parent_tool_use_id", out var p) && p.ValueKind == JsonValueKind.String);
+
+    private static string? Str(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static bool Flag(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+}
