@@ -30,6 +30,9 @@ internal sealed class ProjectState(ProjectInfo info)
     public int ActiveSession { get; set; } = -1;
     public IReadOnlyList<StoredSession> StoredSessions { get; set; } = [];
 
+    /// <summary>Files dropped or pasted into the composer, not sent yet; their paths go with the next message.</summary>
+    public List<string> Attachments { get; } = [];
+
     public ClaudeSession? Active => ActiveSession >= 0 && ActiveSession < Sessions.Count ? Sessions[ActiveSession] : null;
 
     public int ChangeCount => Status?.Entries.Count ?? 0;

@@ -1,7 +1,9 @@
 using System.Text;
+using MainframeEngine;
 using MainframeHarness.Core.Claude;
 using MainframeHarness.Core.Docs;
 using MainframeHarness.Core.Process;
+using MainframeHarness.Platform;
 
 namespace MainframeHarness.Ui;
 
@@ -13,6 +15,9 @@ namespace MainframeHarness.Ui;
 internal sealed partial class HarnessUi
 {
     private const int TranscriptMaxItems = 250;
+
+    /// <summary>Frames left to pull the transcript back to its end; the scroll only lands once the new layout is in.</summary>
+    private int _scrollTranscript;
     private readonly HashSet<string> _expandedTools = new(StringComparer.Ordinal);
     private readonly HashSet<ClaudeSession> _sessionsWithSavedId = [];
     private ClaudeSession? _renderedSession;
@@ -75,6 +80,14 @@ internal sealed partial class HarnessUi
             }
         });
         on("dismiss-permission", _ => SetHidden("permission-bar", true));
+        on("att-remove", arg =>
+        {
+            if (_current is { } p && int.TryParse(arg, out var i) && i >= 0 && i < p.Attachments.Count)
+            {
+                p.Attachments.RemoveAt(i);
+                RenderAttachments();
+            }
+        });
         on("tool-toggle", arg =>
         {
             if (arg is null) return;
@@ -186,6 +199,125 @@ internal sealed partial class HarnessUi
         RenderSessions(force: false);
     }
 
+    /// <summary>
+    /// Files dragged from Finder onto the window go into the composer as absolute paths, the way a path dropped on a
+    /// terminal does: Claude Code reads them from there, images included.
+    /// </summary>
+    private void OnFilesDropped(FilesDroppedEvent e)
+    {
+        if (_current is null)
+        {
+            SetStatus("Pick a project first.", error: true);
+            return;
+        }
+
+        if (_gitViewOpen)
+        {
+            _gitViewOpen = false;
+            ApplyViewState();
+        }
+
+        foreach (var path in e.Paths)
+            AddAttachment(path);
+        SetStatus(e.Paths.Count == 1 ? $"Attached {Path.GetFileName(e.Paths[0])}." : $"Attached {e.Paths.Count} files.");
+    }
+
+    /// <summary>
+    /// Paste with an image on the clipboard (a screenshot, a copied picture): the image is written to a PNG in the
+    /// temporary folder and its path appended, so pasting into the composer works like dropping the file. False means
+    /// the clipboard holds no image and Paste belongs to the focused field.
+    /// </summary>
+    private bool PasteImageIntoComposer()
+    {
+        if (Parent is not UiLayer { Context: { } context } || context.FocusElement is not { IsNull: false } focus || focus.Id != "composer-input")
+            return false;
+        if (MacNative.ClipboardImagePng() is not { Length: > 0 } png)
+            return false;
+
+        var path = Path.Combine(Path.GetTempPath(), $"harness-paste-{DateTime.Now:yyyyMMdd-HHmmss-fff}.png");
+        try
+        {
+            File.WriteAllBytes(path, png);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SetStatus($"Could not save the pasted image: {ex.Message}", error: true);
+            return true;
+        }
+
+        AddAttachment(path);
+        SetStatus($"Attached the pasted image as {Path.GetFileName(path)}.");
+        return true;
+    }
+
+    /// <summary>Attaches a file to the next message: a thumbnail above the composer, its path sent with the text.</summary>
+    private void AddAttachment(string path)
+    {
+        if (_current is not { } p || p.Attachments.Contains(path, StringComparer.Ordinal)) return;
+        p.Attachments.Add(path);
+        RenderAttachments();
+        GetElementById("composer-input")?.Focus();
+    }
+
+    /// <summary>True while the transcript is parked at its end (or too short to scroll): then it follows new output.</summary>
+    private bool TranscriptAtBottom()
+    {
+        if (GetElementById("transcript-wrap") is not { } wrap || GetElementById("transcript-end") is not { } end)
+            return true;
+        var view = wrap.Bounds;
+        var marker = end.Bounds;
+        // Within a line of the bottom edge counts as parked: the marker sits just under the last message.
+        return view.Height <= 0 || marker.Y <= view.Y + view.Height + 24;
+    }
+
+    /// <summary>
+    /// Replacing the transcript's RML puts RmlUi's scroll back at the top, and the scroll back to the end only lands
+    /// once the new content has been laid out. Streaming output redraws several times a second, so each of those
+    /// frames showed the top for an instant: the jitter while Claude types. Laying out here, inside the same frame,
+    /// means the end is in view when the frame is drawn. <paramref name="sameFrame"/> is off while an RmlUi event is
+    /// being handled (a click): updating the context from inside a listener is not worth the risk for a one-off jump.
+    /// </summary>
+    private void ScrollToEnd(bool sameFrame)
+    {
+        if (sameFrame && Parent is UiLayer { Context: { } context })
+            context.Update();
+        GetElementById("transcript-end")?.Element.ScrollIntoView(false);
+        _scrollTranscript = sameFrame ? 1 : 2;
+    }
+
+    /// <summary>Runs after the frame's layout, so the end marker is where the new content put it.</summary>
+    private void TickTranscriptScroll()
+    {
+        if (_scrollTranscript <= 0)
+            return;
+        _scrollTranscript--;
+        GetElementById("transcript-end")?.Element.ScrollIntoView(false);
+    }
+
+    /// <summary>The attached files above the composer: images as thumbnails, anything else as a named chip.</summary>
+    private void RenderAttachments()
+    {
+        var files = _current?.Attachments ?? [];
+        SetHidden("composer-files", files.Count == 0);
+        var sb = new StringBuilder();
+        for (var i = 0; i < files.Count; i++)
+        {
+            var path = files[i];
+            // RmlUi loads an absolute path through the same file interface as the document's own images.
+            var body = IsImage(path)
+                ? $"<img class=\"thumb\" src=\"{Markup.E(path)}\"/>"
+                : $"<div class=\"name\">{Markup.Icon("file")}{Markup.E(Path.GetFileName(path))}</div>";
+            sb.Append($"<div class=\"att\" title=\"{Markup.E(path)}\">{body}")
+              .Append($"<div class=\"x\" title=\"Remove\" {Markup.Act("att-remove", i.ToString(System.Globalization.CultureInfo.InvariantCulture))}>{Markup.Icon("x", "ic-sm")}</div></div>");
+        }
+
+        SetRml("composer-files", sb.ToString());
+    }
+
+    /// <summary>What the engine's image loader draws (stb plus SVG); anything else gets a named chip.</summary>
+    private static bool IsImage(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".tga" or ".svg";
+
     private void SendComposer()
     {
         if (_current is not { } p)
@@ -196,7 +328,7 @@ internal sealed partial class HarnessUi
 
         var input = GetElementById("composer-input");
         var text = input?.Value?.Trim() ?? "";
-        if (text.Length == 0) return;
+        if (text.Length == 0 && p.Attachments.Count == 0) return;
         if (text == "/model" || text.StartsWith("/model ", StringComparison.Ordinal))
         {
             // As in Claude Code: /model opens the picker, /model <name> switches.
@@ -214,11 +346,23 @@ internal sealed partial class HarnessUi
             return;
         }
 
-        session.Send(text);
+        session.Send(WithAttachments(text, p));
+        p.Attachments.Clear();
+        RenderAttachments();
         if (input is not null) input.Value = "";
         CloseDoc();
         RenderSessions(force: true);
         RenderProjects();
+    }
+
+    /// <summary>The attached files go to Claude as absolute paths on their own lines; it reads them from there.</summary>
+    private static string WithAttachments(string text, ProjectState p)
+    {
+        if (p.Attachments.Count == 0) return text;
+        var sb = new StringBuilder(text);
+        foreach (var path in p.Attachments)
+            sb.Append(sb.Length == 0 ? "" : "\n").Append(path.Contains(' ', StringComparison.Ordinal) ? $"\"{path}\"" : path);
+        return sb.ToString();
     }
 
     private void OnPermissionModeChanged(string mode)
@@ -253,14 +397,20 @@ internal sealed partial class HarnessUi
         var p = _current;
         var active = p?.Active;
         RenderSessionTabs(p);
+        RenderAttachments();
 
-        if (force || active != _renderedSession || active is not null && active.Version != _renderedVersion)
+        // Replacing the transcript's RML puts RmlUi's scroll back at the top, so a reader who scrolled up is left
+        // alone: new output waits until they come back to the end. Anything the reader asked for (force) renders now.
+        // _scrollTranscript > 0 means the last render's jump to the end has not landed yet: the position measured
+        // then is the top RmlUi reset to, not where the reader put it.
+        var holding = _scrollTranscript == 0 && !force && scroll && active == _renderedSession && !TranscriptAtBottom();
+        if (!holding && (force || active != _renderedSession || active is not null && active.Version != _renderedVersion))
         {
             _renderedSession = active;
             _renderedVersion = active?.Version ?? -1;
             SetRml("transcript", active is null || active.Items.Count == 0 ? EmptySessionRml(p, active) : TranscriptRml(active));
             if (scroll)
-                GetElementById("transcript-end")?.Element.ScrollIntoView(false);
+                ScrollToEnd(sameFrame: !force);
         }
 
         var needs = active is { State: SessionState.NeedsYou, PendingPermissionTools.Count: > 0 };

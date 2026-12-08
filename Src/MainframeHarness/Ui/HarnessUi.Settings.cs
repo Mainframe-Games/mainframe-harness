@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using MainframeHarness.Core.Claude;
 using MainframeHarness.Core.Process;
+using MainframeHarness.Core.Settings;
 
 namespace MainframeHarness.Ui;
 
@@ -24,6 +25,7 @@ internal sealed partial class HarnessUi
     ];
 
     private bool _modelMenuOpen;
+    private bool _workspaceMenuOpen;
     private bool _settingsOpen;
 
     private void RegisterSettingsActions(Action<string, Action<string?>> on)
@@ -36,10 +38,14 @@ internal sealed partial class HarnessUi
             RenderModel();
             ShowDialog("Custom model", "A model id or alias the claude CLI accepts (claude --model).", _settings.Model ?? "", "Use", SetModel);
         });
-        on("settings", _ => { _settingsOpen = true; RenderSettings(); });
+        on("pick-workspace", _ => { _workspaceMenuOpen = !_workspaceMenuOpen; RenderWorkspaces(); });
+        on("settings", _ => { _settingsOpen = true; _workspaceMenuOpen = false; RenderWorkspaces(); RenderSettings(); });
+        on("settings-ws-new", _ => NewWorkspace());
+        on("settings-ws-show", arg => { if (arg is not null) { SwitchWorkspace(arg); RenderSettings(); } });
+        on("settings-ws-rename", arg => { if (Named(arg) is { } w) RenameWorkspace(w); });
+        on("settings-ws-delete", arg => { if (Named(arg) is { } w) DeleteWorkspace(w); });
         on("settings-close", _ => { _settingsOpen = false; RenderSettings(); });
-        on("settings-remove-root", arg => { if (arg is not null) { _settings.Roots.Remove(arg); SettingsChanged(rescan: true); } });
-        on("settings-remove-folder", arg => { if (arg is not null) { _settings.Projects.Remove(arg); SettingsChanged(rescan: true); } });
+        on("settings-remove-folder", arg => { if (arg is not null) { _settings.Current.Folders.Remove(arg); SettingsChanged(rescan: true); } });
         on("settings-unhide", arg => { if (arg is not null) { _settings.HiddenProjects.Remove(arg); SettingsChanged(rescan: true); } });
         on("settings-perm", arg =>
         {
@@ -129,15 +135,28 @@ internal sealed partial class HarnessUi
         var sb = new StringBuilder();
         sb.Append($"<div class=\"row\"><div class=\"spacer\" style=\"font-size: 16dp; font-weight: bold;\">Settings</div><div class=\"btn icon-only\" title=\"Close (Esc)\" {Markup.Act("settings-close")}>{Markup.Icon("x")}</div></div>");
 
-        sb.Append("<div class=\"label set-h\">PROJECT FOLDERS</div><div class=\"dim small\">Every Git repository directly inside these folders is listed.</div>");
-        foreach (var root in _settings.Roots)
-            AppendPathRow(sb, root, "settings-remove-root", "Stop listing this folder's projects");
-        sb.Append($"<div class=\"row\" style=\"margin-top: 6dp;\"><div class=\"btn\" {Markup.Act("add-root")}>{Markup.Icon("plus")}Add Projects Folder…</div></div>");
+        sb.Append("<div class=\"label set-h\">WORKSPACES</div><div class=\"dim small\">Each one lists its own projects; the sidebar shows one at a time.</div>");
+        foreach (var w in _settings.Workspaces)
+        {
+            var current = w == _settings.Current;
+            sb.Append($"<div class=\"row set-row\"><div class=\"spacer ellipsis\"{(current ? " style=\"font-weight: bold;\"" : "")}>{Markup.E(w.Name)}")
+              .Append($" <span class=\"dim small\">{w.Folders.Count} folders{(current ? " · showing" : "")}</span></div>");
+            if (!current)
+                sb.Append($"<div class=\"btn\" {Markup.Act("settings-ws-show", w.Name)}>Show</div>");
+            sb.Append($"<div class=\"btn\" {Markup.Act("settings-ws-rename", w.Name)}>Rename</div>");
+            if (_settings.Workspaces.Count > 1)
+                sb.Append($"<div class=\"btn\" {Markup.Act("settings-ws-delete", w.Name)}>Delete</div>");
+            sb.Append("</div>");
+        }
 
-        sb.Append("<div class=\"label set-h\">OPENED FOLDERS</div><div class=\"dim small\">Single folders opened with File › Open Folder (Cmd+O); they need not be Git repositories.</div>");
-        foreach (var folder in _settings.Projects)
-            AppendPathRow(sb, folder, "settings-remove-folder", "Remove from the list");
-        sb.Append($"<div class=\"row\" style=\"margin-top: 6dp;\"><div class=\"btn\" {Markup.Act("open-folder")}>{Markup.Icon("folder")}Open Folder…</div></div>");
+        sb.Append($"<div class=\"row\" style=\"margin-top: 6dp;\"><div class=\"btn\" {Markup.Act("settings-ws-new")}>{Markup.Icon("plus")}New workspace…</div></div>");
+
+        sb.Append($"<div class=\"label set-h\">FOLDERS IN {Markup.E(_settings.Current.Name.ToUpperInvariant())}</div>")
+          .Append("<div class=\"dim small\">The workspace is exactly these folders; they need not be Git repositories.</div>");
+        foreach (var folder in _settings.Current.Folders)
+            AppendPathRow(sb, folder, "settings-remove-folder", "Remove from the workspace");
+        sb.Append($"<div class=\"row\" style=\"margin-top: 6dp;\"><div class=\"btn\" {Markup.Act("open-folder")}>{Markup.Icon("folder")}Add Folder…</div>")
+          .Append($"<div class=\"btn\" {Markup.Act("add-root")}>{Markup.Icon("plus")}Add All Projects in Folder…</div></div>");
 
         if (_settings.HiddenProjects.Count > 0)
         {
@@ -166,6 +185,8 @@ internal sealed partial class HarnessUi
           .Append($"<div class=\"btn\" {Markup.Act("settings-file")}>{Markup.Icon("code", "c-blue")}Open</div></div>");
         SetRml("settings-body", sb.ToString());
     }
+
+    private Workspace? Named(string? name) => name is null ? null : _settings.Workspaces.Find(w => w.Name == name);
 
     private static void AppendPathRow(StringBuilder sb, string path, string removeAction, string tip) =>
         sb.Append($"<div class=\"row set-row\">{Markup.Icon("folder", "ic-sm")}<div class=\"spacer ellipsis mono small\" style=\"margin-left: 6dp;\">{Markup.E(path.Replace(Home, "~", StringComparison.Ordinal))}</div>")

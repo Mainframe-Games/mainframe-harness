@@ -123,15 +123,30 @@ UI; they are not considered because the point is to run on the engine.
 - **Claude sessions:** one `claude` process per open session, working directory = the project or worktree. The
   transcript is drawn from the stream events: messages, tool calls (collapsed, expandable), the plan, results.
   Session state (working / needs you / idle) comes from the events. Sessions survive an app restart through their
-  session ids.
+  session ids. The transcript follows the newest output while it is parked at the end; scroll up and it holds that
+  view, and the waiting output lands when it is scrolled back to the end (replacing the RML resets RmlUi's scroll, so
+  streaming lays the new content out and scrolls inside the same frame, before it is drawn).
 - **Permissions:** the session's permission mode is chosen in the composer (passed as `--permission-mode`). Prompts that
   still need an answer come through `--permission-prompt-tool`, pointed at a small MCP server the harness hosts, and
   show as an Allow / Deny card in the transcript. The builder confirms this flag's current behaviour first.
   MVP: a denied tool shows an **Allow and continue** bar instead, which adds the tool to `--allowedTools` and resumes
   the session; the MCP prompt tool is later.
+- **Attachments:** files dropped on the window from Finder, and an image pasted into the composer (written to a PNG in
+  the temporary folder), show as thumbnails above the input, each with a remove button. Their absolute paths go with
+  the next message, on their own lines; Claude Code reads them from there, as it does with a path dropped on a
+  terminal.
 - **Dictation:** push-to-talk (proposal: hold ⌥Space; plain Space types spaces) records the microphone and transcribes
-  with Whisper.net on the device, already used by the editor's video mode. The text lands in the composer for review;
-  it is never sent on its own. The model downloads on first use.
+  with Whisper.net on the device, already used by the editor's video mode. The words appear in the composer while they
+  are spoken: a background loop re-transcribes the take so far every few hundred milliseconds, and releasing runs one
+  last pass over the whole take. The text lands in the composer for review; it is never sent on its own. The model
+  downloads on first use, and the first pass of a session waits for it to load.
+- **Workspaces:** the sidebar shows one workspace at a time, so work and personal stay apart. A workspace is exactly
+  the folders its owner added, one project each; nothing is scanned behind their back, and **Add All Projects in
+  Folder** only expands a folder's repositories into entries once, at the moment it is picked. The switcher above the
+  project list only switches; Settings is where they are made, renamed, deleted and filled, so there is one place to
+  manage them. Settings written before workspaces (which scanned root folders) become the first workspace with those
+  repositories as its folders. A project
+  keeps its sessions while another workspace is in view.
 - **Open in:** `code <path>`, the GitHub URL from `git remote get-url origin` (or `gh browse`), Terminal.app at the
   path, `open <path>`. Each worktree gets the same buttons.
 - **`just` runner:** recipes from `just --summary`; output in a panel; exit code shown on the button.
