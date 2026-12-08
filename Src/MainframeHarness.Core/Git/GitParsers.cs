@@ -39,24 +39,24 @@ internal static class GitParsers
                     }
                     break;
                 case '1':
-                {
-                    var f = t.Split(' ', 9);
-                    entries.Add(new StatusEntry(f[8], null, Xy(f[1][0]), Xy(f[1][1]), false, false));
-                    break;
-                }
+                    {
+                        var f = t.Split(' ', 9);
+                        entries.Add(new StatusEntry(f[8], null, Xy(f[1][0]), Xy(f[1][1]), false, false));
+                        break;
+                    }
                 case '2':
-                {
-                    var f = t.Split(' ', 10);
-                    var orig = i + 1 < tokens.Length ? tokens[++i] : null;
-                    entries.Add(new StatusEntry(f[9], orig, Xy(f[1][0]), Xy(f[1][1]), false, false));
-                    break;
-                }
+                    {
+                        var f = t.Split(' ', 10);
+                        var orig = i + 1 < tokens.Length ? tokens[++i] : null;
+                        entries.Add(new StatusEntry(f[9], orig, Xy(f[1][0]), Xy(f[1][1]), false, false));
+                        break;
+                    }
                 case 'u':
-                {
-                    var f = t.Split(' ', 11);
-                    entries.Add(new StatusEntry(f[10], null, f[1][0], f[1][1], false, true));
-                    break;
-                }
+                    {
+                        var f = t.Split(' ', 11);
+                        entries.Add(new StatusEntry(f[10], null, f[1][0], f[1][1], false, true));
+                        break;
+                    }
                 case '?':
                     entries.Add(new StatusEntry(t[2..], null, '?', '?', true, false));
                     break;

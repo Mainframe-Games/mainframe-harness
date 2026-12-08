@@ -12,6 +12,18 @@ public sealed record HarnessOptions
     public string? View { get; init; }
     public bool Hidden { get; init; }
 
+    /// <summary>A doc to open at start, relative to the project (README shots).</summary>
+    public string? Doc { get; init; }
+
+    /// <summary>Show the newest stored Claude Code session's transcript at start (history only; nothing is sent).</summary>
+    public bool LatestSession { get; init; }
+
+    /// <summary>A message sent to a new Claude Code session at start (end-to-end checks, README shots).</summary>
+    public string? Send { get; init; }
+
+    /// <summary>The model for sessions this run starts (overrides the saved one).</summary>
+    public string? Model { get; init; }
+
     public static HarnessOptions Parse(string[] args)
     {
         var o = new HarnessOptions();
@@ -26,6 +38,10 @@ public sealed record HarnessOptions
                 case "--tab": o = o with { Tab = Next() }; break;
                 case "--view": o = o with { View = Next() }; break;
                 case "--hidden": o = o with { Hidden = true }; break;
+                case "--doc": o = o with { Doc = Next() }; break;
+                case "--latest-session": o = o with { LatestSession = true }; break;
+                case "--send": o = o with { Send = Next() }; break;
+                case "--model": o = o with { Model = Next() }; break;
                 case "--size":
                     var parts = Next().Split('x');
                     o = o with { Width = int.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture), Height = int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) };

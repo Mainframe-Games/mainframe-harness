@@ -1,6 +1,6 @@
 # Mainframe Harness — design
 
-**Status:** draft (2026-12-09), not yet approved
+**Status:** MVP built (2026-12-09); see the [README](../../README.md) for what works
 **Mockup:** [Mainframe Harness mockup](https://claude.ai/artifact/TCdhb2zgYRfNPiF38ZyacR) (clickable; screenshots below)
 
 ## What it is
@@ -106,12 +106,12 @@ It has failed, even if it works, if:
 **UI technology:** Mainframe Engine with RmlUi, as the owner asked. Avalonia or a web shell would be quicker for text-heavy
 UI; they are not considered because the point is to run on the engine.
 
-**Engine reference** (proposal: A, owner to confirm)
+**Engine reference** (decided: B, the owner asked for the NuGet package)
 
 | | Approach | Trade-off |
 |---|---|---|
-| **A** | The engine as the `engine/` git submodule, like the editor and the planned Music and Video apps (ADR 0289 layout) | Same layout as the other tool apps; render-test helpers available from source. Submodule upkeep. |
-| B | The `MainframeEngine` NuGet package, like the showcase | Simplest build; only released engine versions; no render-test host. |
+| A | The engine as the `engine/` git submodule, like the editor and the planned Music and Video apps (ADR 0289 layout) | Same layout as the other tool apps; render-test helpers available from source. Submodule upkeep. |
+| **B** | The `MainframeEngine` NuGet package, like the showcase | Simplest build; only released engine versions; no render-test host. |
 
 ### Parts
 
@@ -127,6 +127,8 @@ UI; they are not considered because the point is to run on the engine.
 - **Permissions:** the session's permission mode is chosen in the composer (passed as `--permission-mode`). Prompts that
   still need an answer come through `--permission-prompt-tool`, pointed at a small MCP server the harness hosts, and
   show as an Allow / Deny card in the transcript. The builder confirms this flag's current behaviour first.
+  MVP: a denied tool shows an **Allow and continue** bar instead, which adds the tool to `--allowedTools` and resumes
+  the session; the MCP prompt tool is later.
 - **Dictation:** push-to-talk (proposal: hold ⌥Space; plain Space types spaces) records the microphone and transcribes
   with Whisper.net on the device, already used by the editor's video mode. The text lands in the composer for review;
   it is never sent on its own. The model downloads on first use.
@@ -189,7 +191,7 @@ For the owner:
 
 1. What does the Claude desktop app's Code tab (sessions per folder, dictation, diffs, PR tracking) not do for you
    that the harness must? The answer sets what Phase 1 has to beat.
-2. Engine reference: submodule like the other tool apps (proposal) or the NuGet package?
+2. ~~Engine reference~~ Settled: the NuGet package.
 3. Should sessions be shared with the terminal and the desktop app? Proposal: yes. The harness lists sessions from
    Claude Code's own session store and resumes them with `--resume`, so one started in a terminal shows up here and the
    other way round. If no, the harness keeps its own list of session ids. This changes the session model and how
@@ -200,6 +202,8 @@ For the owner:
 
 Settled without asking: which projects to list. Configurable roots (default `~/mainframe`) plus a hide list covers
 both "every Git folder" and "only workflow projects".
+
+The MVP went with the proposals for 3 (sessions shared with the CLI store) and 4 (owner only).
 
 For the builder to confirm early:
 
