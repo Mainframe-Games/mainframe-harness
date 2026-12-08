@@ -124,7 +124,8 @@ UI; they are not considered because the point is to run on the engine.
   transcript is drawn from the stream events: messages, tool calls (collapsed, expandable), the plan, results.
   Session state (working / needs you / idle) comes from the events. Sessions survive an app restart through their
   session ids. The transcript follows the newest output while it is parked at the end; scroll up and it holds that
-  view, and the waiting output lands when it is scrolled back to the end (replacing the RML resets RmlUi's scroll).
+  view, and the waiting output lands when it is scrolled back to the end (replacing the RML resets RmlUi's scroll, so
+  streaming lays the new content out and scrolls inside the same frame, before it is drawn).
 - **Permissions:** the session's permission mode is chosen in the composer (passed as `--permission-mode`). Prompts that
   still need an answer come through `--permission-prompt-tool`, pointed at a small MCP server the harness hosts, and
   show as an Allow / Deny card in the transcript. The builder confirms this flag's current behaviour first.

@@ -270,6 +270,21 @@ internal sealed partial class HarnessUi
         return view.Height <= 0 || marker.Y <= view.Y + view.Height + 24;
     }
 
+    /// <summary>
+    /// Replacing the transcript's RML puts RmlUi's scroll back at the top, and the scroll back to the end only lands
+    /// once the new content has been laid out. Streaming output redraws several times a second, so each of those
+    /// frames showed the top for an instant: the jitter while Claude types. Laying out here, inside the same frame,
+    /// means the end is in view when the frame is drawn. <paramref name="sameFrame"/> is off while an RmlUi event is
+    /// being handled (a click): updating the context from inside a listener is not worth the risk for a one-off jump.
+    /// </summary>
+    private void ScrollToEnd(bool sameFrame)
+    {
+        if (sameFrame && Parent is UiLayer { Context: { } context })
+            context.Update();
+        GetElementById("transcript-end")?.Element.ScrollIntoView(false);
+        _scrollTranscript = sameFrame ? 1 : 2;
+    }
+
     /// <summary>Runs after the frame's layout, so the end marker is where the new content put it.</summary>
     private void TickTranscriptScroll()
     {
@@ -395,7 +410,7 @@ internal sealed partial class HarnessUi
             _renderedVersion = active?.Version ?? -1;
             SetRml("transcript", active is null || active.Items.Count == 0 ? EmptySessionRml(p, active) : TranscriptRml(active));
             if (scroll)
-                _scrollTranscript = 2;
+                ScrollToEnd(sameFrame: !force);
         }
 
         var needs = active is { State: SessionState.NeedsYou, PendingPermissionTools.Count: > 0 };
