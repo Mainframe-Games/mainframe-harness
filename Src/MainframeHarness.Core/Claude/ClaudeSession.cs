@@ -1,0 +1,331 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using MainframeHarness.Core.Process;
+
+namespace MainframeHarness.Core.Claude;
+
+public enum SessionState { Idle, Working, NeedsYou, Exited, Error }
+
+public sealed record ClaudeSessionOptions
+{
+    public string WorkingDirectory { get; init; } = "";
+    /// <summary>acceptEdits, auto, bypassPermissions, manual, dontAsk, plan, default; null = the CLI default.</summary>
+    public string? PermissionMode { get; init; }
+    public string? Model { get; init; }
+    public string? ResumeSessionId { get; init; }
+    public IReadOnlyList<string> AllowedTools { get; init; } = [];
+    public string ClaudePath { get; init; } = "claude";
+}
+
+/// <summary>
+/// One Claude Code child process (stream-json both ways). Output is read on a background thread and queued; the caller
+/// applies it with <see cref="DrainChanges"/>, so <see cref="Items"/> is only ever touched on the caller's thread.
+/// </summary>
+public sealed class ClaudeSession : IDisposable
+{
+    private readonly ConcurrentQueue<ClaudeEvent> queue = new();
+    private readonly TranscriptBuilder transcript = new();
+    private readonly object writeLock = new();
+    private ClaudeSessionOptions options;
+    private System.Diagnostics.Process? process;
+    private readonly ConcurrentQueue<string> stderrTail = new();
+    private decimal costBase;
+    private decimal processCost;
+    private bool interrupting;
+    private bool optionsChanged;
+    private bool hasUserTitle;
+
+    public ClaudeSession(ClaudeSessionOptions options)
+    {
+        this.options = options;
+        SessionId = options.ResumeSessionId;
+        Model = options.Model;
+    }
+
+    public ClaudeSessionOptions Options => options;
+    public string? SessionId { get; private set; }
+    public SessionState State { get; private set; } = SessionState.Idle;
+    public string? Model { get; private set; }
+    public string Title { get; private set; } = "New session";
+    public IReadOnlyList<string> PendingPermissionTools { get; private set; } = [];
+    public decimal TotalCostUsd => costBase + processCost;
+    public long Version { get; private set; }
+    public IReadOnlyList<TranscriptItem> Items => transcript.Items;
+
+    /// <summary>Shows the history of a stored session before the first Send (see <see cref="ClaudeSessionStore.LoadTranscript"/>).</summary>
+    public void LoadHistory(IReadOnlyList<TranscriptItem> history)
+    {
+        transcript.Items.InsertRange(0, history);
+        if (!hasUserTitle && history.FirstOrDefault(i => i.Kind == TranscriptKind.User) is { } first)
+        {
+            Title = SessionTitles.Trim(first.Text);
+            hasUserTitle = true;
+        }
+
+        Version++;
+    }
+
+    /// <summary>Starts the process now; Send starts it on demand too.</summary>
+    public void Start()
+    {
+        if (process is { HasExited: false } && !optionsChanged)
+            return;
+        Stop(restarting: true);
+        var info = ProcessRunner.CreateStartInfo(options.ClaudePath, BuildArgs(options, SessionId), options.WorkingDirectory);
+        info.RedirectStandardInput = true;
+        info.StandardInputEncoding = new UTF8Encoding(false);
+        var p = new System.Diagnostics.Process { StartInfo = info, EnableRaisingEvents = false };
+        try
+        {
+            p.Start();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            p.Dispose();
+            Fail($"Could not start {options.ClaudePath}: {e.Message}");
+            return;
+        }
+
+        optionsChanged = false;
+        costBase = TotalCostUsd;
+        processCost = 0;
+        process = p;
+        while (stderrTail.TryDequeue(out _)) { }
+        new Thread(() => ReadStdout(p)) { IsBackground = true, Name = "claude-stdout" }.Start();
+        new Thread(() => ReadStderr(p)) { IsBackground = true, Name = "claude-stderr" }.Start();
+    }
+
+    public void Send(string text)
+    {
+        transcript.Add(TranscriptKind.User, text);
+        if (!hasUserTitle)
+        {
+            Title = SessionTitles.Trim(text);
+            hasUserTitle = true;
+        }
+
+        PendingPermissionTools = [];
+        interrupting = false;
+        State = SessionState.Working;
+        Version++;
+        Start();
+        if (process is null)
+            return;
+        WriteLine(UserLine(text));
+    }
+
+    /// <summary>Asks the CLI to stop the current turn (control_request interrupt); the turn's result brings the state back to Idle.</summary>
+    public void Interrupt()
+    {
+        if (process is not { HasExited: false } || State != SessionState.Working)
+            return;
+        interrupting = true;
+        WriteLine("{\"type\":\"control_request\",\"request_id\":\"" + Guid.NewGuid().ToString("N") + "\",\"request\":{\"subtype\":\"interrupt\"}}");
+    }
+
+    /// <summary>Changes permission mode, model, tools; a running process is stopped and the next Send resumes the session.</summary>
+    public void UpdateOptions(ClaudeSessionOptions newOptions)
+    {
+        options = newOptions;
+        optionsChanged = true;
+    }
+
+    /// <summary>Allows the denied tools, restarts with --resume and asks Claude to continue.</summary>
+    public void AllowAndRetry(IEnumerable<string> tools)
+    {
+        var list = tools.ToList();
+        UpdateOptions(options with { AllowedTools = options.AllowedTools.Concat(list).Distinct().ToList() });
+        Send($"Permission granted for: {string.Join(", ", list)}. Please continue.");
+    }
+
+    public void Stop() => Stop(restarting: false);
+
+    public void Dispose() => Stop(restarting: false);
+
+    private void Stop(bool restarting)
+    {
+        var p = process;
+        process = null;
+        if (p is null)
+            return;
+        try { p.StandardInput.Close(); } catch (Exception e) when (e is IOException or InvalidOperationException) { }
+        try { if (!p.HasExited) p.Kill(entireProcessTree: true); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        if (!restarting)
+        {
+            State = SessionState.Exited;
+            Version++;
+        }
+    }
+
+    /// <summary>Applies everything the reader thread queued; call it once per frame from the owning thread.</summary>
+    public int DrainChanges()
+    {
+        var n = 0;
+        while (queue.TryDequeue(out var ev))
+        {
+            Apply(ev);
+            n++;
+        }
+
+        return n;
+    }
+
+    /// <summary>Feeds one stdout line as if it came from the process. For tests; the reader thread uses the same path.</summary>
+    internal void HandleLine(string line)
+    {
+        if (StreamJsonParser.Parse(line) is { } ev)
+            queue.Enqueue(ev);
+    }
+
+    internal void HandleEvent(ClaudeEvent ev) => queue.Enqueue(ev);
+
+    private void Apply(ClaudeEvent ev)
+    {
+        Version++;
+        switch (ev)
+        {
+            case SystemInitEvent init:
+                SessionId = init.SessionId ?? SessionId;
+                Model = init.Model ?? Model;
+                break;
+            case AssistantEvent a:
+                if (a.Model is not null)
+                    Model = a.Model;
+                transcript.Apply(a);
+                break;
+            case UserEvent u:
+                transcript.Apply(u);
+                break;
+            case ResultEvent r:
+                ApplyResult(r);
+                break;
+            case ProcessExitedEvent e when e.Source is null || e.Source == process:
+                process = null;
+                if (e.ExitCode != 0 && !interrupting && State != SessionState.Exited)
+                {
+                    State = SessionState.Error;
+                    transcript.Add(TranscriptKind.Error, e.StderrTail.Length > 0 ? e.StderrTail : $"claude exited with code {e.ExitCode}");
+                }
+                else
+                    State = SessionState.Exited;
+                break;
+        }
+    }
+
+    private void ApplyResult(ResultEvent r)
+    {
+        SessionId = r.SessionId ?? SessionId;
+        processCost = r.TotalCostUsd;
+        var text = $"{r.DurationMs / 1000.0:0.0}s · ${r.TotalCostUsd:0.####}";
+        transcript.Add(TranscriptKind.Result, text);
+        if (interrupting)
+        {
+            interrupting = false;
+            PendingPermissionTools = [];
+            State = SessionState.Idle;
+            return;
+        }
+
+        PendingPermissionTools = r.PermissionDenials.Select(d => d.ToolName).Distinct().ToList();
+        if (r.IsError && !string.IsNullOrWhiteSpace(r.Text))
+            transcript.Add(TranscriptKind.Error, r.Text!);
+        State = r.IsError || PendingPermissionTools.Count > 0 ? SessionState.NeedsYou : SessionState.Idle;
+    }
+
+    private void Fail(string message)
+    {
+        State = SessionState.Error;
+        transcript.Add(TranscriptKind.Error, message);
+        Version++;
+    }
+
+    internal static List<string> BuildArgs(ClaudeSessionOptions o, string? sessionId)
+    {
+        var args = new List<string> { "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose" };
+        if (o.PermissionMode is { Length: > 0 } mode)
+            args.AddRange(["--permission-mode", mode]);
+        if (o.Model is { Length: > 0 } model)
+            args.AddRange(["--model", model]);
+        if ((sessionId ?? o.ResumeSessionId) is { Length: > 0 } id)
+            args.AddRange(["--resume", id]);
+        if (o.AllowedTools.Count > 0)
+            args.AddRange(["--allowedTools", string.Join(',', o.AllowedTools)]);
+        return args;
+    }
+
+    internal static string UserLine(string text)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            w.WriteStartObject();
+            w.WriteString("type", "user");
+            w.WriteStartObject("message");
+            w.WriteString("role", "user");
+            w.WriteStartArray("content");
+            w.WriteStartObject();
+            w.WriteString("type", "text");
+            w.WriteString("text", text);
+            w.WriteEndObject();
+            w.WriteEndArray();
+            w.WriteEndObject();
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(ms.ToArray());
+    }
+
+    private void WriteLine(string line)
+    {
+        var p = process;
+        if (p is null)
+            return;
+        try
+        {
+            lock (writeLock)
+            {
+                p.StandardInput.WriteLine(line);
+                p.StandardInput.Flush();
+            }
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or ObjectDisposedException)
+        {
+            // The process died; the reader thread reports the exit.
+        }
+    }
+
+    private void ReadStdout(System.Diagnostics.Process p)
+    {
+        try
+        {
+            string? line;
+            while ((line = p.StandardOutput.ReadLine()) is not null)
+                HandleLine(line);
+            p.WaitForExit();
+            queue.Enqueue(new ProcessExitedEvent(p, p.ExitCode, string.Join('\n', stderrTail)));
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or ObjectDisposedException)
+        {
+            queue.Enqueue(new ProcessExitedEvent(p, -1, e.Message));
+        }
+    }
+
+    private void ReadStderr(System.Diagnostics.Process p)
+    {
+        try
+        {
+            string? line;
+            while ((line = p.StandardError.ReadLine()) is not null)
+            {
+                stderrTail.Enqueue(line);
+                while (stderrTail.Count > 20)
+                    stderrTail.TryDequeue(out _);
+            }
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or ObjectDisposedException)
+        {
+        }
+    }
+}
