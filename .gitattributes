@@ -1,3 +1,4 @@
+# Binary assets live in Git LFS: screenshots and icons change wholesale, and a diff of them is worth nothing.
 *.png filter=lfs diff=lfs merge=lfs -text
 *.jpg filter=lfs diff=lfs merge=lfs -text
 *.jpeg filter=lfs diff=lfs merge=lfs -text
