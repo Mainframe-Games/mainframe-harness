@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The harness app: an Engine subclass whose whole UI is RmlUi documents (Assets/Harness) on the engine's UiServer. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>MainframeHarness</AssemblyName>
+    <RootNamespace>MainframeHarness</RootNamespace>
+    <Product>Mainframe Harness</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MainframeEngine" Version="$(MainframeEngineVersion)" />
+    <ProjectReference Include="../MainframeHarness.Core/MainframeHarness.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Debug builds load (and hot-reload) the UI from this folder's Assets instead of the copy next to the app. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>MainframeContentSource</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)/Assets</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>
