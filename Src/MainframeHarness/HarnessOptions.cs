@@ -27,6 +27,9 @@ public sealed record HarnessOptions
     /// <summary>Only list these project names (README shots show public repositories only).</summary>
     public IReadOnlyList<string>? ShowProjects { get; init; }
 
+    /// <summary>UI actions run at start, "name" or "name:arg" (screenshots of menus and panels).</summary>
+    public IReadOnlyList<string> Actions { get; init; } = [];
+
     public static HarnessOptions Parse(string[] args)
     {
         var o = new HarnessOptions();
@@ -45,6 +48,7 @@ public sealed record HarnessOptions
                 case "--latest-session": o = o with { LatestSession = true }; break;
                 case "--send": o = o with { Send = Next() }; break;
                 case "--model": o = o with { Model = Next() }; break;
+                case "--action": o = o with { Actions = [.. o.Actions, Next()] }; break;
                 case "--show-projects": o = o with { ShowProjects = Next().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) }; break;
                 case "--size":
                     var parts = Next().Split('x');

@@ -35,6 +35,17 @@ internal sealed partial class HarnessUi
         on("git-pull", _ => GitWrite(g => g.PullAsync(), "Pulled"));
         on("git-stash", _ => GitWrite(g => g.StashPushAsync(null, includeUntracked: true), "Changes stashed"));
         on("git-refresh", _ => RefreshGitView());
+        on("git-init", _ =>
+        {
+            if (_current is not { } p) return;
+            _ui.Run(() => Core.Process.ProcessRunner.Default.RunAsync("git", ["init"], p.Info.Path), r =>
+            {
+                ReportResult(r, "Initialized a Git repository");
+                RefreshStatus(p);
+                RenderGitPanel();
+                RenderProjects();
+            });
+        });
         on("git-new-branch", _ => NewBranchDialog(null));
         on("git-new-worktree", _ => NewWorktreeDialog());
         on("gv-select", arg =>
@@ -114,7 +125,7 @@ internal sealed partial class HarnessUi
 
     private void RefreshGitView()
     {
-        if (_current is not { } p) return;
+        if (_current is not { IsGit: true } p) return;
         _ui.Run(async () =>
         {
             var g = p.Git;

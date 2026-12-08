@@ -17,6 +17,9 @@ public sealed record ClaudeSessionOptions
     public string? ResumeSessionId { get; init; }
     public IReadOnlyList<string> AllowedTools { get; init; } = [];
     public string ClaudePath { get; init; } = "claude";
+
+    /// <summary>Passes --allow-dangerously-skip-permissions: bypass mode becomes available, not the starting mode.</summary>
+    public bool AllowBypassPermissions { get; init; }
 }
 
 /// <summary>
@@ -246,6 +249,8 @@ public sealed class ClaudeSession : IDisposable
         var args = new List<string> { "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose" };
         if (o.PermissionMode is { Length: > 0 } mode)
             args.AddRange(["--permission-mode", mode]);
+        if (o.AllowBypassPermissions)
+            args.Add("--allow-dangerously-skip-permissions");
         if (o.Model is { Length: > 0 } model)
             args.AddRange(["--model", model]);
         if ((sessionId ?? o.ResumeSessionId) is { Length: > 0 } id)

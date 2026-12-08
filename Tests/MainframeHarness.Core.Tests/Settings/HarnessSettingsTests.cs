@@ -22,7 +22,7 @@ public sealed class HarnessSettingsTests : IDisposable
         Assert.Equal(900, back.WindowWidth);
         Assert.Equal(["/a"], back.PinnedProjects);
         Assert.Equal(["s1", "s2"], back.OpenSessions["/p"]);
-        Assert.Equal("acceptEdits", back.PermissionMode);
+        Assert.Equal("auto", back.PermissionMode);
     }
 
     [Theory]
@@ -36,8 +36,10 @@ public sealed class HarnessSettingsTests : IDisposable
         var path = Path.Combine(_dir, "s.json");
         if (content is not null) File.WriteAllText(path, content);
         var s = HarnessSettings.Load(path);
-        Assert.Equal("acceptEdits", s.PermissionMode);
-        Assert.Single(s.Roots);
+        Assert.Equal("auto", s.PermissionMode);
+        Assert.True(s.AllowBypassPermissions);
+        Assert.Empty(s.Roots);
+        Assert.Empty(s.Projects);
         Assert.EndsWith(Path.Combine(".mainframe", "harness", "settings.json"), HarnessSettings.DefaultPath);
     }
 }

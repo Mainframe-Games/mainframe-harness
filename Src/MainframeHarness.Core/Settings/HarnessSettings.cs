@@ -11,12 +11,23 @@ public sealed class HarnessSettings
     /// <summary>~/.mainframe/harness/settings.json</summary>
     public static string DefaultPath => Path.Combine(Home, ".mainframe", "harness", "settings.json");
 
-    public List<string> Roots { get; set; } = [Path.Combine(Home, "mainframe")];
+    /// <summary>Folders whose child repositories are listed (File > Add Projects Folder). None by default.</summary>
+    public List<string> Roots { get; set; } = [];
+
+    /// <summary>Folders opened one by one (File > Open Folder), Git repositories or not.</summary>
+    public List<string> Projects { get; set; } = [];
+
     public List<string> HiddenProjects { get; set; } = [];
     /// <summary>Pinned project paths, in display order.</summary>
     public List<string> PinnedProjects { get; set; } = [];
     public string? LastProject { get; set; }
-    public string PermissionMode { get; set; } = "acceptEdits";
+    public string PermissionMode { get; set; } = "auto";
+
+    /// <summary>Bypass permissions is offered (--allow-dangerously-skip-permissions) unless the user opts out.</summary>
+    public bool AllowBypassPermissions { get; set; } = true;
+
+    /// <summary>Panel sizes in dp by split name (sidebar, side, refs, detail, cdleft).</summary>
+    public Dictionary<string, float> PanelSizes { get; set; } = [];
     public string? Model { get; set; }
     public int WindowWidth { get; set; } = 1280;
     public int WindowHeight { get; set; } = 800;
@@ -34,10 +45,12 @@ public sealed class HarnessSettings
             if (loaded is null)
                 return new HarnessSettings();
             loaded.Roots ??= [];
+            loaded.Projects ??= [];
             loaded.HiddenProjects ??= [];
             loaded.PinnedProjects ??= [];
             loaded.OpenSessions ??= [];
-            loaded.PermissionMode ??= "acceptEdits";
+            loaded.PermissionMode ??= "auto";
+            loaded.PanelSizes ??= [];
             return loaded;
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)

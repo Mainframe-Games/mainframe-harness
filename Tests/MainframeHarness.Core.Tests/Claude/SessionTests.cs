@@ -131,6 +131,8 @@ public class SessionTests
         using var doc = System.Text.Json.JsonDocument.Parse(ClaudeSession.UserLine("a\"b"));
         Assert.Equal("a\"b", doc.RootElement.GetProperty("message").GetProperty("content")[0].GetProperty("text").GetString());
         Assert.Equal("user", doc.RootElement.GetProperty("type").GetString());
+        Assert.Contains("--allow-dangerously-skip-permissions", ClaudeSession.BuildArgs(o with { AllowBypassPermissions = true }, null));
+        Assert.DoesNotContain("--allow-dangerously-skip-permissions", ClaudeSession.BuildArgs(o, null));
     }
 
     [Fact]

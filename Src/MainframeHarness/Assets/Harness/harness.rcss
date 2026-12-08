@@ -255,8 +255,30 @@ table.md-table thead td { font-weight: bold; }
 .rl.remote { background-color: #262931; color: #9aa1b0; }
 .rl.tag { background-color: #78350f; color: #fde68a; }
 
+/* Splitters, model menu, settings, terminal */
+.split-v { width: 5dp; flex: 0 0 auto; cursor: col-resize; }
+.split-h { height: 5dp; flex: 0 0 auto; cursor: row-resize; }
+.split-v:hover, .split-h:hover { background-color: #2563eb66; }
+#model-btn { font-size: 12dp; height: 26dp; line-height: 24dp; }
+#model-menu { position: absolute; bottom: 96dp; left: 400dp; width: 320dp; z-index: 30; background-color: #1e2128; border: 1dp #343947; border-radius: 8dp; padding: 8dp 10dp; }
+.mrow { padding: 6dp 8dp; border-radius: 6dp; cursor: pointer; }
+.mrow:hover { background-color: #262931; }
+.mrow.sel { background-color: #1e3a8a; }
+.mname { font-weight: bold; }
+#settings-backdrop { position: absolute; left: 0dp; top: 0dp; right: 0dp; bottom: 0dp; background-color: #00000088; z-index: 40; display: flex; align-items: center; justify-content: center; }
+#settings { width: 640dp; max-height: 86%; overflow-y: auto; background-color: #1e2128; border: 1dp #343947; border-radius: 10dp; padding: 18dp 20dp; }
+.set-h { margin-top: 16dp; }
+.set-row { padding: 4dp 0dp; }
+.set-k { width: 130dp; flex: 0 0 auto; color: #c9cedb; }
+.chip { cursor: pointer; }
+.chip.on { background-color: #1d4ed8; color: #ffffff; }
+#side-term { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; }
+#term-out { flex: 1 1 auto; overflow-y: auto; padding: 8dp 10dp; background-color: #121418; font-family: "Roboto Mono"; font-size: 11dp; }
+.tl { white-space: pre-wrap; line-height: 1.35; }
+#term-input { width: 100%; }
+
 /* Last, and id-qualified: RmlUi has no !important, and id rules that set display would beat a bare class. */
-.hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #side-docs.hidden, #side-flow.hidden, #side-git.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden { display: none; }
+.hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #side-term.hidden, #model-menu.hidden, #settings-backdrop.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #side-docs.hidden, #side-flow.hidden, #side-git.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden { display: none; }
 .proj .pname { margin-right: 14dp; }
 .proj .dot { position: absolute; right: 10dp; top: 12dp; margin-left: 0dp; }
 .empty-title { display: block; padding: 40dp 0dp 16dp 0dp; text-align: center; color: #9aa1b0; font-size: 14dp; }
