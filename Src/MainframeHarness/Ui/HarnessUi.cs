@@ -80,8 +80,7 @@ internal sealed partial class HarnessUi : UiDocument
 
     public void Shutdown()
     {
-        if (_options.ScreenshotPath is null)
-            SaveSettings();
+        SaveSettings();
         StopAllSessions();
         StopDictation();
     }

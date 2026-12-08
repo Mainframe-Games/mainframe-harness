@@ -24,6 +24,9 @@ public sealed record HarnessOptions
     /// <summary>The model for sessions this run starts (overrides the saved one).</summary>
     public string? Model { get; init; }
 
+    /// <summary>Only list these project names (README shots show public repositories only).</summary>
+    public IReadOnlyList<string>? ShowProjects { get; init; }
+
     public static HarnessOptions Parse(string[] args)
     {
         var o = new HarnessOptions();
@@ -42,6 +45,7 @@ public sealed record HarnessOptions
                 case "--latest-session": o = o with { LatestSession = true }; break;
                 case "--send": o = o with { Send = Next() }; break;
                 case "--model": o = o with { Model = Next() }; break;
+                case "--show-projects": o = o with { ShowProjects = Next().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) }; break;
                 case "--size":
                     var parts = Next().Split('x');
                     o = o with { Width = int.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture), Height = int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) };

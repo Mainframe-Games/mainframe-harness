@@ -44,6 +44,8 @@ internal sealed partial class HarnessUi
 
     private void SaveSettings()
     {
+        if (_options.ScreenshotPath is not null)
+            return; // a screenshot run must not change the owner's settings
         _settings.LastProject = CurrentPath;
         _settings.OpenSessions = _projects
             .Where(p => p.Sessions.Any(s => s.SessionId is not null))
@@ -62,6 +64,8 @@ internal sealed partial class HarnessUi
     {
         var hidden = new HashSet<string>(_settings.HiddenProjects, StringComparer.Ordinal);
         var found = ProjectScanner.Scan(_settings.Roots, hidden);
+        if (_options.ShowProjects is { } only)
+            found = found.Where(p => only.Contains(p.Name, StringComparer.Ordinal)).ToList();
         var keep = new Dictionary<string, ProjectState>(_projects.Select(p => KeyValuePair.Create(p.Info.Path, p)), StringComparer.Ordinal);
         _projects.Clear();
         foreach (var info in found)
