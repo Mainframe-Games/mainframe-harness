@@ -163,7 +163,7 @@ internal sealed partial class HarnessUi
                 if (project == _current)
                 {
                     RenderHeader();
-                    RenderGitPanel();
+                    RenderChanges();
                     RefreshRecent(project);
                 }
             }

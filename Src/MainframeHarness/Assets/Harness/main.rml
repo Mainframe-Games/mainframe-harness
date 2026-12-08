@@ -101,14 +101,6 @@
         <div id="term-out" data-action="term-focus"></div>
         <input id="term-capture" type="text"/>
       </div>
-      <div id="commit-box" style="padding: 8dp 14dp 12dp 14dp; border-top: 1dp #2c3039;">
-        <input id="commit-msg" class="text" type="text" placeholder="Commit message"/>
-        <div class="row btnrow" style="margin-top: 8dp;">
-          <div class="btn primary" data-action="commit" title="Commit the staged changes"><img class="ic" src="icons/commit.svg"/>Commit</div>
-          <div class="btn" data-action="push" title="Push the current branch"><img class="ic" src="icons/push.svg"/>Push</div>
-          <div class="btn" data-action="open-pr" title="Open a pull request (gh pr create --fill)"><img class="ic" src="icons/pr.svg"/>PR</div>
-        </div>
-      </div>
     </div>
 
     <div id="git-view" class="hidden">
@@ -136,6 +128,12 @@
           <div class="split-h" data-split="detail"></div>
           <div id="commit-detail"><div id="cd-left"></div><div class="split-v" data-split="cdleft"></div><div id="cd-right"></div></div>
         </div>
+      </div>
+      <div id="commit-box" class="row">
+        <input id="commit-msg" class="text spacer" type="text" placeholder="Commit message"/>
+        <div class="btn primary" data-action="commit" title="Commit the staged changes"><img class="ic" src="icons/commit.svg"/>Commit</div>
+        <div class="btn" data-action="push" title="Push the current branch"><img class="ic" src="icons/push.svg"/>Push</div>
+        <div class="btn" data-action="open-pr" title="Open a pull request (gh pr create --fill)"><img class="ic" src="icons/pr.svg"/>PR</div>
       </div>
     </div>
   </div>

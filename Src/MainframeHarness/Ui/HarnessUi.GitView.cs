@@ -12,6 +12,10 @@ namespace MainframeHarness.Ui;
 internal sealed partial class HarnessUi
 {
     private const int GraphMaxRows = 300;
+
+    /// <summary>_gvSelected when the working tree, not a commit, is selected: the detail pane stages and commits.</summary>
+    private const int WorkingTree = -1;
+
     private const int LanePitch = 14;
 
     private IReadOnlyList<Commit>? _gvLog;
@@ -149,16 +153,30 @@ internal sealed partial class HarnessUi
             var keep = selectedSha is null ? -1 : _gvLog.ToList().FindIndex(c => c.Sha == selectedSha);
             RenderRefs();
             RenderGraph();
-            SelectCommit(keep >= 0 ? keep : 0);
+            // Nothing picked yet: open on the working tree when there is something to commit, else on HEAD.
+            var fallback = p.ChangeCount > 0 ? WorkingTree : 0;
+            SelectCommit(_gvSelected == WorkingTree ? WorkingTree : keep >= 0 ? keep : fallback);
         });
     }
 
     private void SelectCommit(int index)
     {
-        if (_current is not { } p || _gvLog is null || index < 0 || index >= _gvLog.Count) return;
+        if (_current is not { } p) return;
+        if (index == WorkingTree)
+        {
+            _gvSelected = WorkingTree;
+            _gvDetail = null;
+            RenderGraph();
+            RenderCommitDetail();
+            ApplyViewState();
+            return;
+        }
+
+        if (_gvLog is null || index < 0 || index >= _gvLog.Count) return;
         _gvSelected = index;
         _gvFile = 0;
         RenderGraph();
+        ApplyViewState();
         var sha = _gvLog[index].Sha;
         _ui.Run(() => p.Git.ShowAsync(sha), detail =>
         {
@@ -259,7 +277,8 @@ internal sealed partial class HarnessUi
         var changes = _current?.ChangeCount ?? 0;
         if (changes > 0)
         {
-            sb.Append($"<div class=\"grow row\" {Markup.Act("hide-git-view")} title=\"Uncommitted changes: open the Git panel\">")
+            var wtCls = _gvSelected == WorkingTree ? " sel" : "";
+            sb.Append($"<div class=\"grow row{wtCls}\" {Markup.Act("gv-select", "-1")} title=\"Uncommitted changes: stage and commit\">")
               .Append($"<div class=\"gcell\" style=\"width: {width}dp;\"><div class=\"gnode wip\" style=\"left: 7dp;\"></div></div>")
               .Append($"<div class=\"gdesc dim\">Uncommitted changes ({changes})</div><div class=\"gauthor\"></div><div class=\"gdate\">now</div><div class=\"gsha\"></div></div>");
         }
@@ -314,6 +333,12 @@ internal sealed partial class HarnessUi
 
     private void RenderCommitDetail()
     {
+        if (_gvSelected == WorkingTree)
+        {
+            RenderWorkingTree();
+            return;
+        }
+
         if (_gvDetail is not { } d)
         {
             SetRml("cd-left", "");
@@ -347,6 +372,45 @@ internal sealed partial class HarnessUi
         var right = new StringBuilder();
         if (_gvFile >= 0 && _gvFile < d.Files.Count)
             AppendDiff(right, d.Files[_gvFile], staged: false, maxLines: 600, hunkButtons: false);
+        SetRml("cd-right", right.ToString());
+    }
+
+    /// <summary>The detail pane for the working tree: staged and unstaged files on the left, the selected diff on the right.</summary>
+    private void RenderWorkingTree()
+    {
+        if (_current?.Status is not { } s)
+        {
+            SetRml("cd-left", "<div class=\"dim\">Reading git status…</div>");
+            SetRml("cd-right", "");
+            return;
+        }
+
+        var staged = s.Entries.Where(e => e.IsStaged).ToList();
+        var unstaged = s.Entries.Where(e => e.IsUnstaged || e.IsUntracked).ToList();
+        var left = new StringBuilder();
+        if (staged.Count > 0)
+        {
+            left.Append($"<div class=\"row label\"><div class=\"spacer\">STAGED · {staged.Count}</div>")
+                .Append($"<div class=\"btn\" style=\"height: 20dp; font-size: 10dp;\" {Markup.Act("unstage-all")}>Unstage all</div></div>");
+            foreach (var e in staged)
+                AppendChange(left, e, staged: true);
+        }
+
+        left.Append($"<div class=\"row label\"><div class=\"spacer\">CHANGES · {unstaged.Count}</div>");
+        if (unstaged.Count > 0)
+            left.Append($"<div class=\"btn\" style=\"height: 20dp; font-size: 10dp;\" {Markup.Act("stage-all")}>Stage all</div>");
+        left.Append("</div>");
+        foreach (var e in unstaged.Take(300))
+            AppendChange(left, e, staged: false);
+        if (staged.Count == 0 && unstaged.Count == 0)
+            left.Append("<div class=\"dim\">Working tree clean.</div>");
+        SetRml("cd-left", left.ToString());
+
+        var right = new StringBuilder();
+        if (_selectedChange is { } sel)
+            AppendDiff(right, _selectedDiff, sel.Staged, maxLines: 600, hunkButtons: true);
+        else
+            right.Append("<div class=\"dim\">Pick a file to see its diff.</div>");
         SetRml("cd-right", right.ToString());
     }
 }

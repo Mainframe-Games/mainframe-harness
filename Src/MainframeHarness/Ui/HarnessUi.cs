@@ -319,7 +319,7 @@ internal sealed partial class HarnessUi : UiDocument
         SetHidden("side-term", _sideTab != "term");
         SetHidden("split-sidebar", _gitViewOpen);
         SetHidden("split-side", _gitViewOpen);
-        SetHidden("commit-box", _sideTab != "git");
+        SetHidden("commit-box", !_gitViewOpen || _gvSelected != WorkingTree);
         SetHidden("doc-head", !_docOpen);
         SetHidden("doc-view", !_docOpen);
         SetHidden("transcript-wrap", _docOpen);

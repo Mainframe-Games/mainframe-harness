@@ -19,7 +19,7 @@ internal sealed partial class HarnessUi
             _selectedChange = _selectedChange is { } s && s.Path == path && s.Staged == staged ? null : (path, staged);
             _selectedDiff = null;
             LoadSelectedDiff();
-            RenderGitPanel();
+            RenderChanges();
         });
         on("stage-file", arg => GitWrite(g => g.StageAsync([arg!]), null));
         on("unstage-file", arg => GitWrite(g => g.UnstageAsync([arg!]), null));
@@ -94,8 +94,17 @@ internal sealed partial class HarnessUi
         _ui.Run(() => p.Git.DiffAsync(sel.Path, sel.Staged), diffs =>
         {
             _selectedDiff = diffs.FirstOrDefault();
-            RenderGitPanel();
+            RenderChanges();
         });
+    }
+
+    /// <summary>Redraws the staged/unstaged lists wherever they are showing.</summary>
+    private void RenderChanges()
+    {
+        if (_gitViewOpen)
+            RenderCommitDetail();
+        else
+            RenderGitPanel();
     }
 
     private void RefreshRecent(ProjectState p)
@@ -211,8 +220,6 @@ internal sealed partial class HarnessUi
         }
 
         sb.Append("</div>");
-        if (isSel)
-            AppendDiff(sb, _selectedDiff, staged, maxLines: 400, hunkButtons: true);
     }
 
     private static void AppendDiff(StringBuilder sb, FileDiff? diff, bool staged, int maxLines, bool hunkButtons)
