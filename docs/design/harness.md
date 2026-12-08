@@ -1,0 +1,213 @@
+# Mainframe Harness — design
+
+**Status:** draft (2026-12-09), not yet approved
+**Mockup:** [Mainframe Harness mockup](https://claude.ai/artifact/TCdhb2zgYRfNPiF38ZyacR) (clickable; screenshots below)
+
+## What it is
+
+One desktop app for every project in `~/mainframe`. Pick a project, talk or dictate to Claude Code about it, open its
+code in VS Code, read its docs, and drive its Git, all from one window. The app is built on Mainframe Engine: an
+`Engine` subclass with an RmlUi UI, the same way the editor works today and the Music and Video apps will
+(engine ADR 0291).
+
+## Why
+
+What the owner asked for, in their words: "a harness for all my projects", rendered by Mainframe Engine, with access
+to Claude Code ("type and dictate stuff to Claude Code"), the ability to pick the project being worked on, open the
+code in VS Code, open documentation, and a Git GUI "just like SourceGit" (history, branches, worktrees).
+
+The deeper reason is still open (see [Open questions](#open-questions)). Two reasons it plausibly fits, both
+proposals, not the owner's words:
+
+- One place for many repositories. Today the work spans about 15 folders, with several Claude sessions and worktrees in
+  flight at once.
+- Dogfooding. A tool app the owner uses every day exercises the engine's UI, text and idle behaviour far harder than a
+  game does.
+
+## Goals
+
+- Every Git repository under `~/mainframe` shows in a project list, with its branch and status.
+- Claude Code sessions per project and per worktree, with typed and dictated input.
+- Open the selected project (or worktree) in VS Code, on GitHub, in a terminal, and in Finder in one click.
+- A Git GUI good enough to stop opening a separate one: status, hunk staging, commit, push, PRs with CI, and a full
+  history view with a branch graph, branches, remotes, tags, worktrees, stashes and submodules.
+- Project docs one click away: the files the Mainframe workflow names (`AGENTS.md`, current state, milestones,
+  decisions, proposals).
+
+## Non-goals
+
+- A code editor. VS Code edits code; the harness only opens it.
+- Reimplementing Claude Code. The harness drives the real `claude` CLI and shows its output; it never rebuilds tools,
+  permissions or skills itself.
+- A merge conflict editor in v1. Conflicts open in VS Code.
+- A scene or game editor. Game mode is frozen (ADR 0291) and this app does not bring it back.
+- Windows and Linux in v1 (proposal: macOS first, since that is where the owner works; nothing may block the other two).
+
+## Anti-goals
+
+It has failed, even if it works, if:
+
+- Git operations are slower or riskier than the terminal. Anything destructive asks first.
+- It lags the CLI: a new Claude Code feature needs a harness release before it can be used.
+- It burns CPU or GPU while idle in the background all day.
+- It becomes a second editor that has to be kept alive on every engine bump, the way Game mode was.
+
+## Layout
+
+### Main window
+
+![Main window with the Git tab](../images/harness-main.png)
+
+- **Top bar:** jump-to search (⌘K: projects, files, docs, `just` recipes) and the weekly Claude usage meter.
+- **Projects (left):** every repository, its branch, and a dot for changed files or an open PR.
+- **Project header:** name, path, branch, and the buttons **VS Code**, **Git** (opens the Git view), **GitHub**,
+  **Terminal**, **Finder**, and a `just` recipe runner.
+- **Centre:** one tab per Claude Code session (working, needs you, or idle), the transcript with collapsed tool calls
+  and the plan, and the composer: model, permission mode, attached files, the dictation button and send.
+- **Side panel (right):** three tabs.
+  - **Git:** changed files with hunk staging, the diff, commit message, Commit / Push / Open PR, the PR's CI checks, and
+    recent history with a link to the Git view.
+  - **Docs:** the pinned project docs, rendered.
+  - **Workflow:** the workflow stage, the project's gates as runnable `just` commands, and what waits on the owner.
+
+![Workflow tab while dictating](../images/harness-workflow-dictation.png)
+
+### Git view
+
+![Git view](../images/harness-git.png)
+
+- **Toolbar:** Fetch, Pull, Push, Branch, Worktree, Stash, GitHub, Terminal; **‹ Harness** goes back.
+- **Refs (left):** local branches with ahead/behind, worktrees (path, the Claude session running there, and VS Code /
+  Claude / Terminal buttons, + for a new one), remotes, tags, stashes, submodules.
+- **Graph (centre):** one coloured lane per branch, joining its base at the fork; ref labels on commits; the working
+  tree as a dashed dot at the top. Tabs: History, Changes, Stashes.
+- **Commit detail (bottom):** message, SHA, author, date, parents, files, and the diff, with **Ask Claude about this
+  commit** and **Open on GitHub**.
+
+## How it works
+
+### Approaches considered
+
+**Claude Code integration** (picked: A)
+
+| | Approach | Trade-off |
+|---|---|---|
+| **A** | Run the `claude` CLI as a child process per session in headless stream mode (`-p`, `--input-format stream-json`, `--output-format stream-json`), resuming with `--resume <session id>` | Structured events the UI can draw; CLI features arrive for free. Permission prompts need their own channel (below). |
+| B | The Claude Agent SDK in a Node or Python sidecar | Richer API, but a second runtime to ship next to a .NET app, and the SDK lags the CLI. |
+| C | Embed a terminal emulator running the interactive `claude` TUI | Exact CLI behaviour, but needs a terminal renderer in RmlUi and gives no structure to draw tabs, plans or states from. |
+
+**Git backend** (picked: A)
+
+| | Approach | Trade-off |
+|---|---|---|
+| **A** | Shell out to `git` and `gh` and parse porcelain output | No new package; same behaviour as the terminal, hooks and config included; worktrees fully supported. A process per call. |
+| B | LibGit2Sharp | In-process and fast, but a new dependency (needs discussion per repo rules), native binaries, and partial worktree and hook support. |
+
+**UI technology:** Mainframe Engine with RmlUi, as the owner asked. Avalonia or a web shell would be quicker for text-heavy
+UI; they are not considered because the point is to run on the engine.
+
+**Engine reference** (proposal: A, owner to confirm)
+
+| | Approach | Trade-off |
+|---|---|---|
+| **A** | The engine as the `engine/` git submodule, like the editor and the planned Music and Video apps (ADR 0289 layout) | Same layout as the other tool apps; render-test helpers available from source. Submodule upkeep. |
+| B | The `MainframeEngine` NuGet package, like the showcase | Simplest build; only released engine versions; no render-test host. |
+
+### Parts
+
+- **Shell:** `HarnessApp : Engine`, a `SceneTree` with `UiLayer`s and RmlUi documents under `Assets/Harness/`. Icon
+  buttons with tooltips throughout, as in the editor.
+- **Projects:** scan `~/mainframe` (configurable roots) for folders with `.git`; pinned order and hidden projects in
+  the user settings (`UserDataPaths`). Status refresh on file changes (the engine's `DebouncedFileWatcher`) and on
+  window focus.
+- **Claude sessions:** one `claude` process per open session, working directory = the project or worktree. The
+  transcript is drawn from the stream events: messages, tool calls (collapsed, expandable), the plan, results.
+  Session state (working / needs you / idle) comes from the events. Sessions survive an app restart through their
+  session ids.
+- **Permissions:** the session's permission mode is chosen in the composer (passed as `--permission-mode`). Prompts that
+  still need an answer come through `--permission-prompt-tool`, pointed at a small MCP server the harness hosts, and
+  show as an Allow / Deny card in the transcript. The builder confirms this flag's current behaviour first.
+- **Dictation:** push-to-talk (proposal: hold ⌥Space; plain Space types spaces) records the microphone and transcribes
+  with Whisper.net on the device, already used by the editor's video mode. The text lands in the composer for review;
+  it is never sent on its own. The model downloads on first use.
+- **Open in:** `code <path>`, the GitHub URL from `git remote get-url origin` (or `gh browse`), Terminal.app at the
+  path, `open <path>`. Each worktree gets the same buttons.
+- **`just` runner:** recipes from `just --summary`; output in a panel; exit code shown on the button.
+- **Docs:** the paths in `.agents/workflow.md`'s front matter when the project has one, else `README.md`, `AGENTS.md`
+  and `docs/`. Markdown rendered in RmlUi; SVG through the engine's `mfsvg`; Mermaid shown as source in v1.
+- **Workflow tab:** gates parsed from the `## Gates` list in `.agents/workflow.md`; proposals in the proposals folder
+  whose status is not accepted or shipped; `just state-pending` output when the recipe exists. Projects without a
+  workflow file hide the tab.
+- **Git:** every read is `git` porcelain (`status --porcelain=v2`, `log` with a custom format, `for-each-ref`,
+  `worktree list --porcelain`, `stash list`, `submodule status`); every write is a `git` command shown in an output
+  log. The graph layout (lanes) is computed in the app from parent SHAs. PRs and CI through `gh pr view --json` and
+  `gh pr checks`, refreshed on focus and every 60 s while a PR is open (this reads the API; it costs no Actions
+  minutes).
+- **Safety:** force push, `reset --hard`, deleting a branch, removing a worktree with changes, and dropping a stash
+  each confirm in a dialog that names what is lost. Force push to `main` is refused outright.
+- **Usage meter:** shows the weekly Claude usage and marks the owner's 50% stop. The data source is an open question.
+
+### Engine needs
+
+Per ADR 0290, the harness asks the engine for hooks rather than patching it. Expected:
+
+- Idle throttling: render only when something changed, or a low frame cap when unfocused. The engine has no such hook
+  today, so this is the first engine issue.
+- Text at scale in RmlUi: long scrolling transcripts and diffs (virtualised lists), multi-line text input with IME.
+  The spike (Phase 0) finds out what is missing.
+
+## Phases
+
+0. **Spike (throwaway):** the shell, one RmlUi transcript, one `claude` stream session, a composer. Measure idle CPU and
+   GPU and scrolling a 5,000-line transcript. Decide whether RmlUi holds up before anything else is built.
+   Proposal (my call, owner may change it): Phase 0 is a go/no-go gate. What it finds missing becomes engine issues,
+   done in the engine before Phase 1 starts; if one turns out too large, stop and bring it back to the owner rather
+   than cutting the UI down.
+1. **Shell and projects:** project list and status, project header with every Open-in button, the `just` runner,
+   Claude sessions with tabs, states and permissions.
+2. **Git side panel:** status, hunk staging, commit, push, open PR, CI card.
+3. **Git view:** graph, refs, worktrees with their sessions, stashes, submodules, commit detail.
+4. **Docs, Workflow and dictation.**
+
+Later (not v1): the usage meter (once there is a data source), engine version drift across repos with a one-click
+bump, a release button for `publish.yml`, Windows and Linux.
+
+## Done when (v1)
+
+- Every Git repository under `~/mainframe` is listed with its branch and change count, updated within a few seconds of a
+  change on disk.
+- A Claude Code session can be started, used, left and resumed in any project or worktree, with permission prompts
+  answered in the app, and dictated text reviewed before sending.
+- VS Code, GitHub, Terminal and Finder open the selected project or worktree in one click.
+- A day's Git work (stage hunks, commit, push, open a PR, watch CI, create and remove worktrees, read the graph) needs
+  no other Git tool.
+- Idle in the background, the app uses no measurable GPU and under 1% CPU (target to confirm in the spike).
+
+## Open questions
+
+For the owner:
+
+1. What does the Claude desktop app's Code tab (sessions per folder, dictation, diffs, PR tracking) not do for you
+   that the harness must? The answer sets what Phase 1 has to beat.
+2. Engine reference: submodule like the other tool apps (proposal) or the NuGet package?
+3. Should sessions be shared with the terminal and the desktop app? Proposal: yes. The harness lists sessions from
+   Claude Code's own session store and resumes them with `--resume`, so one started in a terminal shows up here and the
+   other way round. If no, the harness keeps its own list of session ids. This changes the session model and how
+   worktrees map to sessions in the Git view.
+4. Is it for you only, or released? Proposal: you only for v1, run from a dev `.app` (the engine's
+   `build/macos/DevAppBundle.targets`, which also gives the Info.plist the microphone needs). A release adds a repo,
+   CI, signing, notarization and self-update: one more phase.
+
+Settled without asking: which projects to list. Configurable roots (default `~/mainframe`) plus a hide list covers
+both "every Git folder" and "only workflow projects".
+
+For the builder to confirm early:
+
+- The current shape of the `claude` stream-json events and of `--permission-prompt-tool`.
+- A source for weekly usage numbers; drop the meter if there is none.
+
+## Left to the builder
+
+Code layout, class names, the lane-layout algorithm, the RmlUi document split, settings file shape, refresh intervals
+other than those named, the confirmation dialogs' wording, and the tests (unit tests for the porcelain parsers and the
+lane layout at least).

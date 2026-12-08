@@ -1,0 +1,9 @@
+<rml>
+<head>
+  <title>Mainframe Harness</title>
+  <link type="text/rcss" href="harness.rcss"/>
+</head>
+<body>
+  <div class="title">Mainframe Harness</div>
+</body>
+</rml>

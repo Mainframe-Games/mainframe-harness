@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/Src/">
+    <Project Path="Src/MainframeHarness.Core/MainframeHarness.Core.csproj" />
+    <Project Path="Src/MainframeHarness/MainframeHarness.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/MainframeHarness.Core.Tests/MainframeHarness.Core.Tests.csproj" />
+  </Folder>
+</Solution>

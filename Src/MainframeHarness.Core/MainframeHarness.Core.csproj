@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything the harness does that is not UI: git, gh, claude, docs, workflow, projects. No engine reference, so
+       it builds and tests without a GPU. -->
+  <PropertyGroup>
+    <RootNamespace>MainframeHarness.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MainframeHarness.Core.Tests" />
+  </ItemGroup>
+</Project>

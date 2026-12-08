@@ -1,0 +1,51 @@
+using MainframeEngine;
+using MainframeEngine.UI;
+using Silk.NET.Maths;
+
+namespace MainframeHarness;
+
+/// <summary>The harness window: an engine whose scene tree holds one UI layer with the harness documents.</summary>
+public sealed class HarnessApp : Engine
+{
+    private readonly HarnessOptions _options;
+    private uint _frame;
+
+    public HarnessApp(HarnessOptions options)
+        : base(new EngineOptions
+        {
+            GameName = "Mainframe Harness",
+            WindowSize = new Vector2D<int>(options.Width, options.Height),
+            WindowVisible = !options.Hidden,
+            VSync = true,
+            EnableFrameCapture = options.ScreenshotPath is not null,
+            DevOverlayVisible = false,
+            Ui = new UiServerOptions { SourceContentDirectories = UiServerOptions.SourceDirectoriesOf(typeof(HarnessApp).Assembly) },
+        })
+    {
+        _options = options;
+    }
+
+    public int ExitCode { get; private set; }
+
+    protected override void OnLoad()
+    {
+        base.OnLoad();
+        Renderer.SetClearColor(0.09f, 0.098f, 0.118f);
+        var layer = new UiLayer { Name = "Harness", Layer = 0, ScaleMode = UiScaleMode.Dpi };
+        layer.AddChild(new UiDocument { Source = "Assets/Harness/main.rml" });
+        Root.AddChild(layer);
+    }
+
+    protected override void OnUpdate(in GameTime gameTime)
+    {
+        _frame++;
+        if (_options.ScreenshotPath is not null && _frame == (uint)_options.ScreenshotFrame)
+            CaptureFrame();
+    }
+
+    protected override void OnFrameCaptured(FrameCapture capture)
+    {
+        capture.SavePng(_options.ScreenshotPath!);
+        Quit(0);
+    }
+}

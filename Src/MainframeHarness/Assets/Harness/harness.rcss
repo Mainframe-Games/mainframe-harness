@@ -1,0 +1,2 @@
+body { font-family: Inter; font-size: 13dp; color: #e6e8ee; background-color: #17191e; width: 100%; height: 100%; }
+.title { font-size: 20dp; padding: 20dp; }

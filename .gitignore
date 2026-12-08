@@ -1,0 +1,9 @@
+.idea
+.vs
+**/bin/**
+**/obj/**
+*.user
+*.DS_Store
+artifacts/
+TestResults/
+.claude/worktrees/
