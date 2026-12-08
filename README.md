@@ -1,0 +1,127 @@
+# Mainframe Harness
+
+**One window for every project.** Pick a repository, talk or dictate to Claude Code about it, read its docs, run its
+`just` recipes, and drive its Git — branch graph, hunk staging, worktrees, PRs and CI — without leaving the app.
+
+The harness is a desktop app built on [Mainframe Engine](https://github.com/Mainframe-Games/mainframe-engine): an
+`Engine` subclass whose whole UI is RmlUi documents, rendered by the engine's Vulkan renderer. It is also the engine's
+toughest dogfood: a tool used all day, full of text, scrolling and live state.
+
+![A Claude Code session in the harness: the transcript with tool calls, the composer, and the Git panel](docs/images/session.png)
+
+## Why
+
+Work on Mainframe spans about fifteen repositories, with several Claude Code sessions and Git worktrees in flight at
+once. Each project used to mean a terminal for `claude`, another for `just`, VS Code, a Git GUI, a browser tab for the
+PR and a Finder window. The harness puts all of that behind one project list:
+
+- **See everything at a glance.** Every Git repository under `~/mainframe`, its branch, its changes, open PRs, and
+  which Claude sessions are working or waiting for you.
+- **Talk to Claude Code where the code is.** Sessions per project and per worktree, typed or dictated, resumable, and
+  shared with the `claude` CLI.
+- **Never open a separate Git tool.** Status, hunk staging, commit, push, PR and CI, and a full history view with the
+  branch graph, branches, worktrees, stashes and submodules.
+
+## Features
+
+### Projects
+
+- Every Git repository under the configured roots (default `~/mainframe`), with branch, change count and a dot for
+  changes, an open PR, a working session or a session that needs you. Status refreshes in the background.
+- The project header opens the project in **VS Code**, on **GitHub**, in **Terminal** and in **Finder** with one click,
+  and runs any `just` recipe with live output.
+- **Jump to anything** with ⌘K: projects, docs and `just` recipes.
+
+### Claude Code
+
+- One tab per session; each runs the real `claude` CLI in stream-JSON mode, so every CLI feature, skill and setting
+  works as in the terminal.
+- The transcript shows messages (markdown), thinking, tool calls (click to expand their output), the plan, cost and
+  model. A stop button interrupts the turn.
+- Pick the permission mode and model per message. When Claude is denied a tool, **Allow and continue** grants it and
+  resumes.
+- Sessions are Claude Code's own: the empty tab lists the project's stored sessions (from the CLI's session store) to
+  resume, and open tabs come back after a restart.
+- **Dictation:** hold ⌥Space (or click the mic) to record; Whisper transcribes on the device and the text lands in the
+  composer for review. It is never sent on its own.
+
+### Git
+
+![Git view: refs and worktrees, the commit graph, commit detail and diff](docs/images/git-view.png)
+
+- **Side panel:** staged and unstaged files, the diff with per-hunk stage and unstage, discard (asks first), commit,
+  push, open or create the PR, the PR's CI checks, and recent history.
+- **Git view:** the commit graph with lanes and ref labels; branches with ahead/behind (check out, delete); worktrees
+  with **VS Code / Claude / Terminal** buttons and the Claude session running in each; remotes, tags, stashes (apply,
+  pop, drop) and submodules; the selected commit's message, files and diff, with **Ask Claude**, **Open on GitHub** and
+  **New branch here**.
+- Fetch, pull (rebase, autostash), push, new branch, new worktree, stash. Everything destructive confirms first.
+
+### Docs and workflow
+
+![A design doc rendered in the harness, with the Workflow tab](docs/images/docs-workflow.png)
+
+- **Docs:** the project's pinned docs (state, milestones, decisions, proposals, plans, logs, `AGENTS.md`, README),
+  markdown rendered in the app, with **Edit** (VS Code) and **Ask Claude** (puts the file in the composer).
+- **Workflow:** for projects that follow the [Mainframe workflow](https://github.com/Mainframe-Games/workflow): the
+  stage, the gates as one-click commands, the proposals waiting on you, and `just state-pending`.
+
+![The Docs tab](docs/images/docs-tab.png)
+
+## Run it
+
+Requirements: macOS, the .NET 11 SDK, `git`. Optional: the `claude` CLI (sessions), `gh` (PRs and CI), `just`
+(recipes), VS Code's `code` command, `ffmpeg` (dictation; the Whisper model downloads on first use).
+
+```bash
+just run                    # Release build
+just dev                    # Debug: .rml/.rcss edits under Assets/ hot-reload
+just run --project ~/mainframe/mainframe-engine --view git
+```
+
+| Keys | |
+|---|---|
+| ⌘K | Jump to a project, doc or recipe |
+| Enter / Shift+Enter | Send / new line in the composer |
+| hold ⌥Space | Dictate |
+| Esc | Close the doc or the Git view |
+
+Settings live in `~/.mainframe/harness/settings.json`: project roots, hidden projects, permission mode, model and the
+open sessions.
+
+## How it works
+
+```
+Src/MainframeHarness.Core/   no engine dependency, unit tested
+  Git/        git + gh porcelain parsers, diff and hunk patches, the lane graph
+  Claude/     ClaudeSession (claude -p --input-format stream-json), the stream parser, the session store
+  Projects/ Docs/ Workflow/ Just/ Launch/ Settings/ Process/
+Src/MainframeHarness/        the app (MainframeEngine NuGet package)
+  HarnessApp.cs               Engine subclass: one UiLayer, one document
+  Ui/HarnessUi.*.cs           one partial per area: projects, sessions, git, git view, docs, just, dictation
+  Assets/Harness/             main.rml, harness.rcss, SVG icons
+Tests/MainframeHarness.Core.Tests
+```
+
+- The UI is one RmlUi document. Each dynamic region is rebuilt as an RML string when its data changes, and clicks
+  route through `data-action` attributes to one table of handlers.
+- Git and GitHub go through the `git` and `gh` you already use (config, hooks and credentials included). Background
+  work runs on the thread pool; results are applied on the main thread.
+- The design and its open questions: [docs/design/harness.md](docs/design/harness.md).
+
+```bash
+just build      # 0 warnings (warnings are errors)
+just test       # core unit tests
+just shot out.png --view git     # a screenshot without a person (also: --tab docs|flow, --doc <path>)
+just screenshots                 # regenerate the images in this README
+```
+
+## Status
+
+An MVP, for the owner's own use on macOS. Not yet done: the weekly usage meter, answering permission prompts inline
+(today: Allow and continue), Mermaid diagrams in docs, idle throttling (the app renders at the display rate; this needs
+an engine hook), Windows and Linux.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

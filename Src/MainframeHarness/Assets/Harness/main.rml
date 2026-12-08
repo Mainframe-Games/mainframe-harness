@@ -4,6 +4,143 @@
   <link type="text/rcss" href="harness.rcss"/>
 </head>
 <body>
-  <div class="title">Mainframe Harness</div>
+  <!-- Every clickable element carries data-action (and data-arg): HarnessUi routes clicks from one listener. -->
+  <div id="topbar" class="row">
+    <img class="ic c-blue" src="icons/logo.svg"/>
+    <div class="brand">Mainframe Harness</div>
+    <input id="jump" class="text" type="text" placeholder="Jump to project, doc or just recipe (Cmd+K)"/>
+    <div class="spacer"></div>
+    <div id="topbar-status" class="dim small"></div>
+  </div>
+  <div id="jump-results" class="hidden"></div>
+
+  <div id="content">
+    <div id="sidebar">
+      <div class="row label"><div class="spacer">PROJECTS</div>
+        <div class="btn icon-only" data-action="refresh-projects" title="Rescan projects"><img class="ic ic-sm" src="icons/refresh.svg"/></div></div>
+      <div id="project-list"></div>
+    </div>
+
+    <div id="main-view">
+      <div id="project-header" class="row">
+        <div class="col" style="flex: 1 1 0dp; overflow: hidden; margin-right: 8dp;">
+          <div class="row"><div id="project-name" class="ellipsis">No project</div><div id="project-branch" class="ellipsis"></div></div>
+          <div id="project-path" class="mono small dim ellipsis"></div>
+        </div>
+        <div class="btn" data-action="open-vscode" title="Open in VS Code"><img class="ic c-blue" src="icons/code.svg"/>VS Code</div>
+        <div class="btn" data-action="show-git-view" title="Git view: graph, branches, worktrees"><img class="ic c-amber" src="icons/branch.svg"/>Git</div>
+        <div class="btn" data-action="open-github" title="Open the repository on GitHub"><img class="ic" src="icons/github.svg"/>GitHub</div>
+        <div class="btn icon-only" data-action="open-terminal" title="Terminal in this project"><img class="ic" src="icons/terminal.svg"/></div>
+        <div class="btn icon-only" data-action="open-finder" title="Reveal in Finder"><img class="ic" src="icons/folder.svg"/></div>
+        <select id="just-select" title="just recipes"></select>
+        <div class="btn primary" data-action="run-just" title="Run the selected just recipe"><img class="ic" src="icons/play.svg"/>Run</div>
+      </div>
+
+      <div id="session-tabs" class="row"></div>
+
+      <div id="doc-head" class="row hidden">
+        <img class="ic" src="icons/book.svg"/><div id="doc-title" style="margin-left: 8dp;" class="spacer"></div>
+        <div class="btn" data-action="doc-vscode" title="Open this doc in VS Code"><img class="ic c-blue" src="icons/code.svg"/>Edit</div>
+        <div class="btn" data-action="doc-ask" title="Ask Claude about this doc"><img class="ic" src="icons/claude.svg"/>Ask Claude</div>
+        <div class="btn icon-only" data-action="doc-close" title="Close the doc"><img class="ic" src="icons/x.svg"/></div>
+      </div>
+      <div id="doc-view" class="hidden"></div>
+
+      <div id="transcript-wrap"><div id="transcript"></div></div>
+      <div id="permission-bar" class="row hidden"></div>
+
+      <div id="composer-wrap">
+        <div id="composer" class="col">
+          <textarea id="composer-input" placeholder="Message Claude Code. Enter sends, Shift+Enter is a new line, hold Option+Space to dictate."></textarea>
+          <div class="row">
+            <select id="perm-mode" title="Permission mode">
+              <option value="acceptEdits">accept edits</option>
+              <option value="auto">auto</option>
+              <option value="default">ask (default)</option>
+              <option value="plan">plan</option>
+              <option value="bypassPermissions">bypass permissions</option>
+            </select>
+            <select id="model-select" title="Model">
+              <option value="">default model</option>
+              <option value="opus">opus</option>
+              <option value="sonnet">sonnet</option>
+              <option value="haiku">haiku</option>
+            </select>
+            <div id="session-info" class="dim small"></div>
+            <div class="spacer"></div>
+            <div id="dictation-state"></div>
+            <div id="mic" class="btn icon-only" data-action="toggle-mic" title="Dictate (hold Option+Space)"><img class="ic" src="icons/mic.svg"/></div>
+            <div id="send" class="btn primary icon-only" data-action="send" title="Send (Enter)"><img class="ic" src="icons/send.svg"/></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="output-panel" class="hidden">
+        <div id="output-head" class="row"><div id="output-title" class="mono small spacer"></div>
+          <div class="btn icon-only" data-action="output-stop" title="Stop"><img class="ic ic-sm" src="icons/stop.svg"/></div>
+          <div class="btn icon-only" data-action="output-close" title="Close"><img class="ic ic-sm" src="icons/x.svg"/></div></div>
+        <div id="output-body"></div>
+      </div>
+    </div>
+
+    <div id="side-panel">
+      <div id="side-tabs" class="row">
+        <div class="ptab sel" data-action="side-tab" data-arg="git">Git</div>
+        <div class="ptab" data-action="side-tab" data-arg="docs">Docs</div>
+        <div class="ptab" data-action="side-tab" data-arg="flow">Workflow</div>
+      </div>
+      <div id="side-git" class="pbody"></div>
+      <div id="side-docs" class="pbody hidden"></div>
+      <div id="side-flow" class="pbody hidden"></div>
+      <div id="commit-box" style="padding: 8dp 14dp 12dp 14dp; border-top: 1dp #2c3039;">
+        <input id="commit-msg" class="text" type="text" placeholder="Commit message"/>
+        <div class="row btnrow" style="margin-top: 8dp;">
+          <div class="btn primary" data-action="commit" title="Commit the staged changes"><img class="ic" src="icons/commit.svg"/>Commit</div>
+          <div class="btn" data-action="push" title="Push the current branch"><img class="ic" src="icons/push.svg"/>Push</div>
+          <div class="btn" data-action="open-pr" title="Open a pull request (gh pr create --fill)"><img class="ic" src="icons/pr.svg"/>PR</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="git-view" class="hidden">
+      <div id="git-toolbar" class="row">
+        <div class="btn" data-action="hide-git-view" title="Back to the harness"><img class="ic" src="icons/back.svg"/>Harness</div>
+        <div id="gv-title" style="flex: 0 0 auto; margin-left: 12dp; font-weight: bold; font-size: 14dp;"></div>
+        <div id="gv-branch" class="mono" style="flex: 0 0 auto; margin-left: 10dp; color: #f59e0b;"></div>
+        <div class="spacer"></div>
+        <div class="btn" data-action="git-fetch" title="Fetch all remotes"><img class="ic" src="icons/fetch.svg"/>Fetch</div>
+        <div class="btn" data-action="git-pull" title="Pull (rebase, autostash)"><img class="ic" src="icons/pull.svg"/>Pull</div>
+        <div class="btn" data-action="push" title="Push the current branch"><img class="ic" src="icons/push.svg"/>Push</div>
+        <div class="btn" data-action="git-new-branch" title="New branch"><img class="ic" src="icons/branch.svg"/>Branch</div>
+        <div class="btn" data-action="git-new-worktree" title="New worktree"><img class="ic" src="icons/worktree.svg"/>Worktree</div>
+        <div class="btn" data-action="git-stash" title="Stash changes"><img class="ic" src="icons/stash.svg"/>Stash</div>
+        <div class="btn" data-action="open-github" title="Open on GitHub"><img class="ic" src="icons/external.svg"/>GitHub</div>
+        <div class="btn" data-action="open-terminal" title="Terminal here"><img class="ic" src="icons/terminal.svg"/>Terminal</div>
+        <div class="btn" data-action="git-refresh" title="Refresh"><img class="ic" src="icons/refresh.svg"/>Refresh</div>
+      </div>
+      <div id="git-body">
+        <div id="refs"></div>
+        <div id="graph-col">
+          <div id="graph-head" class="row"><div style="width: 100dp;">GRAPH</div><div class="spacer">DESCRIPTION</div><div class="gauthor">AUTHOR</div><div class="gdate">DATE</div><div class="gsha">SHA</div></div>
+          <div id="graph"></div>
+          <div id="commit-detail"><div id="cd-left"></div><div id="cd-right"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="statusbar" class="row"><div id="status-text" class="spacer"></div><div class="mono">Rendered by Mainframe Engine · RmlUi</div></div>
+
+  <div id="dialog-backdrop" class="hidden">
+    <div id="dialog">
+      <div id="dialog-title"></div>
+      <div id="dialog-text"></div>
+      <input id="dialog-input" class="text" type="text"/>
+      <div id="dialog-buttons" class="row">
+        <div class="btn" data-action="dialog-cancel">Cancel</div>
+        <div id="dialog-ok" class="btn primary" data-action="dialog-ok">OK</div>
+      </div>
+    </div>
+  </div>
 </body>
 </rml>

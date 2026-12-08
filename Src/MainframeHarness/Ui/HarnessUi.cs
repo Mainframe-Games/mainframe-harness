@@ -1,0 +1,284 @@
+using MainframeEngine;
+using MainframeEngine.UI;
+using MainframeEngine.UI.Rml;
+
+namespace MainframeHarness.Ui;
+
+/// <summary>
+/// The harness window's one RmlUi document. Static layout is in Assets/Harness/main.rml; every dynamic region is
+/// rebuilt as an RML string when its data changes (<see cref="SetRml"/> skips unchanged strings). Clicks are routed
+/// from one listener by the <c>data-action</c> / <c>data-arg</c> attributes of the clicked element or its ancestors.
+/// The feature areas live in the partial files next to this one.
+/// </summary>
+internal sealed partial class HarnessUi : UiDocument
+{
+    private readonly HarnessApp _app;
+    private readonly HarnessOptions _options;
+    private readonly UiThread _ui = new();
+    private readonly Dictionary<string, string> _rmlCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Action<string?>> _actions = new(StringComparer.Ordinal);
+    private string _status = "";
+    private DateTime _statusTime;
+    private string _sideTab = "git";
+    private bool _gitViewOpen;
+
+    public HarnessUi(HarnessApp app, HarnessOptions options)
+    {
+        _app = app;
+        _options = options;
+        Source = "Assets/Harness/main.rml";
+        _ui.OnError = message => SetStatus(message, error: true);
+        RegisterActions();
+    }
+
+    protected override void OnReady()
+    {
+        base.OnReady();
+        if (_options.Tab is { } tab)
+            _sideTab = tab;
+        if (_options.View == "git")
+            _gitViewOpen = true;
+        LoadSettingsAndProjects();
+        if (_options.Model is { } model)
+            _settings.Model = model;
+        if (GetElementById("model-select") is { } modelSelect)
+            modelSelect.Value = _settings.Model ?? "";
+        if (_options.Send is { } send && GetElementById("composer-input") is { } composer)
+        {
+            composer.Value = send;
+            SendComposer();
+        }
+
+        if (_options.Doc is { } doc && CurrentPath is { } root)
+            OpenDoc(Path.Combine(root, doc));
+        ApplyViewState();
+    }
+
+    protected override void OnLoaded()
+    {
+        base.OnLoaded();
+        var root = Document.AsElement();
+        root.AddEventListener("click", OnClick);
+        root.AddEventListener("keydown", OnKeyDown);
+        root.AddEventListener("keyup", OnKeyUp);
+        root.AddEventListener("change", OnChange);
+        _rmlCache.Clear();
+        ApplyViewState();
+    }
+
+    protected override void OnProcess(in GameTime gameTime)
+    {
+        base.OnProcess(gameTime);
+        _ui.Drain();
+        TickProjects();
+        TickSessions();
+        TickGit();
+        TickJust();
+        TickDictation();
+        RenderStatus();
+    }
+
+    public void Shutdown()
+    {
+        if (_options.ScreenshotPath is null)
+            SaveSettings();
+        StopAllSessions();
+        StopDictation();
+    }
+
+    // ── Click routing ────────────────────────────────────────────────────────
+
+    private void RegisterActions()
+    {
+        void On(string name, Action<string?> handler) => _actions[name] = handler;
+        On("side-tab", arg => { _sideTab = arg ?? "git"; ApplyViewState(); });
+        On("show-git-view", _ => { _gitViewOpen = true; ApplyViewState(); RefreshGitView(); });
+        On("hide-git-view", _ => { _gitViewOpen = false; ApplyViewState(); });
+        On("dialog-ok", _ => CloseDialog(true));
+        On("dialog-cancel", _ => CloseDialog(false));
+        RegisterProjectActions(On);
+        RegisterSessionActions(On);
+        RegisterGitActions(On);
+        RegisterGitViewActions(On);
+        RegisterDocsActions(On);
+        RegisterJustActions(On);
+        RegisterDictationActions(On);
+    }
+
+    private void OnClick(RmlEvent e)
+    {
+        var element = e.Target;
+        for (var depth = 0; depth < 12 && !element.IsNull; depth++)
+        {
+            var action = element.GetAttribute("data-action");
+            if (action is not null)
+            {
+                var arg = element.GetAttribute("data-arg");
+                if (_actions.TryGetValue(action, out var handler))
+                {
+                    try
+                    {
+                        handler(arg);
+                    }
+                    catch (Exception ex)
+                    {
+                        SetStatus($"{action}: {ex.Message}", error: true);
+                    }
+                }
+
+                return;
+            }
+
+            if (element.TagName == "a" && element.GetAttribute("href") is { } href)
+            {
+                OpenLink(href);
+                return;
+            }
+
+            element = element.Parent;
+        }
+
+        HideJump();
+    }
+
+    private void OnKeyDown(RmlEvent e)
+    {
+        var key = (RmlKey)e.GetParameter("key_identifier", 0);
+        var shift = e.GetParameter("shift_key", 0) != 0;
+        var alt = e.GetParameter("alt_key", 0) != 0;
+        var meta = e.GetParameter("meta_key", 0) != 0 || e.GetParameter("ctrl_key", 0) != 0;
+        var targetId = e.Target.Id;
+
+        if (_dialogOpen)
+        {
+            if (key is RmlKey.Return or RmlKey.NumpadEnter) CloseDialog(true);
+            else if (key == RmlKey.Escape) CloseDialog(false);
+            return;
+        }
+
+        if (meta && key == RmlKey.K)
+        {
+            GetElementById("jump")?.Focus();
+            return;
+        }
+
+        if (alt && key == RmlKey.Space)
+        {
+            if (!IsDictating)
+            {
+                _pushToTalk = true;
+                StartDictation();
+            }
+
+            e.StopPropagation();
+            return;
+        }
+
+        if (targetId == "composer-input" && key is RmlKey.Return or RmlKey.NumpadEnter && !shift)
+        {
+            SendComposer();
+            e.StopPropagation();
+            return;
+        }
+
+        if (targetId == "commit-msg" && key is RmlKey.Return or RmlKey.NumpadEnter)
+        {
+            Commit();
+            return;
+        }
+
+        if (targetId == "jump")
+        {
+            OnJumpKey(key);
+            return;
+        }
+
+        if (key == RmlKey.Escape)
+        {
+            if (_docOpen) CloseDoc();
+            else if (_gitViewOpen) { _gitViewOpen = false; ApplyViewState(); }
+        }
+    }
+
+    private void OnKeyUp(RmlEvent e)
+    {
+        var key = (RmlKey)e.GetParameter("key_identifier", 0);
+        if (key == RmlKey.Space && _pushToTalk)
+        {
+            _pushToTalk = false;
+            StopDictationAndTranscribe();
+        }
+    }
+
+    private void OnChange(RmlEvent e)
+    {
+        switch (e.Target.Id)
+        {
+            case "perm-mode":
+                OnPermissionModeChanged(e.Target.Value ?? "");
+                break;
+            case "model-select":
+                OnModelChanged(e.Target.Value ?? "");
+                break;
+        }
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>Replaces an element's inner RML when the string changed.</summary>
+    private void SetRml(string id, string rml)
+    {
+        if (_rmlCache.TryGetValue(id, out var old) && string.Equals(old, rml, StringComparison.Ordinal))
+            return;
+        var element = GetElementById(id);
+        if (element is null || !element.IsValid)
+            return;
+        _rmlCache[id] = rml;
+        element.InnerRml = rml;
+    }
+
+    private void SetText(string id, string text) => SetRml(id, Markup.E(text));
+
+    private void SetHidden(string id, bool hidden) => GetElementById(id)?.SetClass("hidden", hidden);
+
+    private void SetStatus(string text, bool error = false)
+    {
+        _status = error ? "Error: " + text : text;
+        _statusTime = DateTime.UtcNow;
+        if (error)
+            Log.Warning($"[Harness] {text}");
+    }
+
+    private void RenderStatus()
+    {
+        if (_status.Length > 0 && (DateTime.UtcNow - _statusTime).TotalSeconds > 12)
+            _status = "";
+        var busy = _ui.Busy > 0 ? "Working… " : "";
+        SetText("status-text", busy + _status);
+    }
+
+    private void ApplyViewState()
+    {
+        SetHidden("main-view", _gitViewOpen);
+        SetHidden("side-panel", _gitViewOpen);
+        SetHidden("sidebar", _gitViewOpen);
+        SetHidden("git-view", !_gitViewOpen);
+        SetHidden("side-git", _sideTab != "git");
+        SetHidden("side-docs", _sideTab != "docs");
+        SetHidden("side-flow", _sideTab != "flow");
+        SetHidden("commit-box", _sideTab != "git");
+        SetHidden("doc-head", !_docOpen);
+        SetHidden("doc-view", !_docOpen);
+        SetHidden("transcript-wrap", _docOpen);
+        var tabs = GetElementById("side-tabs");
+        if (tabs is not null && tabs.IsValid)
+        {
+            var parent = tabs.Element;
+            for (var i = 0; i < parent.ChildCount; i++)
+            {
+                var el = parent.GetChild(i);
+                el.SetClass("sel", el.GetAttribute("data-arg") == _sideTab);
+            }
+        }
+    }
+}

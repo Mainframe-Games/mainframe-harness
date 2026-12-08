@@ -1,0 +1,45 @@
+# Mainframe Harness
+
+Instructions for any coding agent, or person, working here. `CLAUDE.md` only imports this file.
+
+A desktop app on [Mainframe Engine](https://github.com/Mainframe-Games/mainframe-engine): one window for every project
+(Claude Code sessions, Git, docs, `just`). Design: `docs/design/harness.md`. What it does: `README.md`.
+
+## Build & Run
+
+```bash
+just build        # 0 warnings, warnings are errors
+just test         # core unit tests (no GPU)
+just dev          # run from source; .rml/.rcss under Assets/ hot-reload in Debug
+just shot out.png --view git   # screenshot without a person; look at it after any UI change
+just screenshots  # regenerate docs/images (README)
+```
+
+- The engine is the `MainframeEngine` NuGet package (`MainframeEngineVersion` in `Directory.Build.props`), like any
+  game. An engine feature or fix the harness needs is an issue and a PR in the engine repo, then a version bump here.
+- Do not add packages without discussing them first. Versions sit on each `PackageReference`
+  (`ImportDirectoryPackagesProps` is off).
+- `main` keeps a linear history: work on a branch, squash-merge PRs.
+
+## Layout
+
+- `Src/MainframeHarness.Core/` — everything that is not UI, no engine dependency, unit tested: `Git/` (git + gh
+  porcelain parsers, patches, `GraphLayout`), `Claude/` (`ClaudeSession` over `claude -p --input-format stream-json`,
+  `StreamJsonParser`, `ClaudeSessionStore`), `Projects/`, `Docs/` (`MarkdownToRml`), `Workflow/`, `Just/`, `Launch/`,
+  `Settings/`, `Process/`.
+- `Src/MainframeHarness/` — `HarnessApp : Engine` with one `UiLayer` and the `HarnessUi` document; `Ui/HarnessUi.*.cs`
+  is one partial per area; `Assets/Harness/` holds `main.rml`, `harness.rcss` and the SVG icons.
+
+## RmlUi rules learnt the hard way
+
+- RmlUi has no user-agent stylesheet: every element is inline unless the RCSS says otherwise (`harness.rcss` makes
+  `div` a block).
+- Bare text inside a `display: flex` element is not drawn: wrap labels in an element, or make the container an
+  inline block (`.btn`).
+- There is no `!important`; an id rule that sets `display` beats `.hidden`, so `.hidden` is listed id by id at the end
+  of `harness.rcss`. Add a new id there when it gets `display` and can be hidden.
+- The fonts (LatoLatin, Roboto Mono) have no arrows, check marks or emoji: use the icons (`Markup.Ok`, `Markup.Fail`)
+  and words. `Markup.E` drops emoji.
+- `UiDocument` has a member named `Rml`: the RML helpers are `Markup`.
+- Dynamic regions go through `SetRml` (skips unchanged strings); clicks route through `data-action` / `data-arg`.
+  Background work goes through `_ui.Run`, whose callback runs on the main thread.

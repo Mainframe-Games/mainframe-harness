@@ -9,6 +9,7 @@ public sealed class HarnessApp : Engine
 {
     private readonly HarnessOptions _options;
     private uint _frame;
+    private Ui.HarnessUi? _ui;
 
     public HarnessApp(HarnessOptions options)
         : base(new EngineOptions
@@ -32,8 +33,15 @@ public sealed class HarnessApp : Engine
         base.OnLoad();
         Renderer.SetClearColor(0.09f, 0.098f, 0.118f);
         var layer = new UiLayer { Name = "Harness", Layer = 0, ScaleMode = UiScaleMode.Dpi };
-        layer.AddChild(new UiDocument { Source = "Assets/Harness/main.rml" });
+        _ui = new Ui.HarnessUi(this, _options);
+        layer.AddChild(_ui);
         Root.AddChild(layer);
+    }
+
+    protected override void OnClose()
+    {
+        _ui?.Shutdown();
+        base.OnClose();
     }
 
     protected override void OnUpdate(in GameTime gameTime)

@@ -9,6 +9,9 @@
 
   <ItemGroup>
     <PackageReference Include="MainframeEngine" Version="$(MainframeEngineVersion)" />
+    <!-- Dictation: on-device speech to text (the editor's video mode uses the same package and models). -->
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
     <ProjectReference Include="../MainframeHarness.Core/MainframeHarness.Core.csproj" />
   </ItemGroup>
 
