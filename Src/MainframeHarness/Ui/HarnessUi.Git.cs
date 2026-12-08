@@ -98,12 +98,18 @@ internal sealed partial class HarnessUi
         });
     }
 
-    private void RefreshRecent(ProjectState p) =>
+    private void RefreshRecent(ProjectState p)
+    {
+        if (p.IsGit) RefreshRecentLog(p);
+    }
+
+    private void RefreshRecentLog(ProjectState p) =>
         _ui.Run(() => p.Git.LogAsync(6, allRefs: false), log => { p.Recent = log; if (p == _current) RenderGitPanel(); });
 
     private void RefreshPullRequest(ProjectState p)
     {
         p.PrTime = DateTime.UtcNow;
+        if (!p.IsGit) return;
         _ui.Run(async () =>
         {
             var pr = await p.GitHub.CurrentPullRequestAsync().ConfigureAwait(false);
@@ -132,6 +138,12 @@ internal sealed partial class HarnessUi
         var p = _current;
         var s = p?.Status;
         var sb = new StringBuilder();
+        if (p is not null && !p.IsGit)
+        {
+            SetRml("side-git", $"<div class=\"empty-title\">This folder is not a Git repository.</div><div class=\"row\" style=\"justify-content: center;\"><div class=\"btn\" {Markup.Act("git-init")}>{Markup.Icon("branch")}Initialize Git</div></div>");
+            return;
+        }
+
         if (p is null || s is null)
         {
             SetRml("side-git", "<div class=\"dim\">Reading git status…</div>");

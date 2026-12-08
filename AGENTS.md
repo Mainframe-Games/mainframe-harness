@@ -28,7 +28,10 @@ just screenshots  # regenerate docs/images (README)
   `StreamJsonParser`, `ClaudeSessionStore`), `Projects/`, `Docs/` (`MarkdownToRml`), `Workflow/`, `Just/`, `Launch/`,
   `Settings/`, `Process/`.
 - `Src/MainframeHarness/` — `HarnessApp : Engine` with one `UiLayer` and the `HarnessUi` document; `Ui/HarnessUi.*.cs`
-  is one partial per area; `Assets/Harness/` holds `main.rml`, `harness.rcss` and the SVG icons.
+  is one partial per area; `Assets/Harness/` holds `main.rml`, `harness.rcss` and the SVG icons. `Platform/MacNative.cs`
+  is the macOS menu bar and folder picker over the Objective-C runtime (menu clicks queue a command name that
+  `HarnessUi.DrainCommands` runs through the same `_actions` as `data-action`). `MacAppDisplayName`, `AppIcon.png` and
+  `Info.plist.in` (microphone prompt) make the engine package's dev `.app` bundle.
 
 ## RmlUi rules learnt the hard way
 
@@ -43,3 +46,7 @@ just screenshots  # regenerate docs/images (README)
 - `UiDocument` has a member named `Rml`: the RML helpers are `Markup`.
 - Dynamic regions go through `SetRml` (skips unchanged strings); clicks route through `data-action` / `data-arg`.
   Background work goes through `_ui.Run`, whose callback runs on the main thread.
+- The text widget stops keydown propagation: the root keydown listener is in the capture phase. Its shortcuts are Ctrl
+  only, so the Edit menu sends Ctrl+key to the context (`SendEditKey`): that is how ⌘C/⌘V work on macOS.
+- `--action name[:arg]` (repeatable) runs any UI action at start: `settings`, `pick-model`, `show-terminal`,
+  `panel-size:sidebar=320`, `type-enter:<input id>=<text>` (a real Return keydown). Use it for screenshots and checks.

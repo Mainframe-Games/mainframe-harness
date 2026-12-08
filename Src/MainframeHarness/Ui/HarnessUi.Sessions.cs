@@ -90,6 +90,7 @@ internal sealed partial class HarnessUi
         Model = string.IsNullOrEmpty(_settings.Model) ? null : _settings.Model,
         ResumeSessionId = resumeId,
         ClaudePath = ToolPath.Resolve("claude"),
+        AllowBypassPermissions = _settings.AllowBypassPermissions,
     };
 
     /// <summary>Opens a new session tab in the current project, working in <paramref name="cwd"/> (the project or one of its worktrees).</summary>
@@ -196,6 +197,16 @@ internal sealed partial class HarnessUi
         var input = GetElementById("composer-input");
         var text = input?.Value?.Trim() ?? "";
         if (text.Length == 0) return;
+        if (text == "/model" || text.StartsWith("/model ", StringComparison.Ordinal))
+        {
+            // As in Claude Code: /model opens the picker, /model <name> switches.
+            if (input is not null) input.Value = "";
+            var name = text[6..].Trim();
+            if (name.Length == 0) { _modelMenuOpen = true; RenderModel(); }
+            else SetModel(name == "default" ? "" : name);
+            return;
+        }
+
         var session = p.Active ?? NewSession(p.Info.Path, null);
         if (session.State == SessionState.Working)
         {
@@ -213,6 +224,13 @@ internal sealed partial class HarnessUi
     private void OnPermissionModeChanged(string mode)
     {
         if (mode == _settings.PermissionMode) return;
+        if (mode == "bypassPermissions" && !_settings.AllowBypassPermissions)
+        {
+            SetStatus("Bypass permissions is turned off in Settings.", error: true);
+            if (GetElementById("perm-mode") is { } perm) perm.Value = _settings.PermissionMode;
+            return;
+        }
+
         _settings.PermissionMode = mode;
         foreach (var s in _current?.Sessions ?? [])
             s.UpdateOptions(s.Options with { PermissionMode = mode });
@@ -269,6 +287,7 @@ internal sealed partial class HarnessUi
         }
 
         SetText("session-info", info.ToString());
+        RenderModel();
     }
 
     private void RenderSessionTabs(ProjectState? p)

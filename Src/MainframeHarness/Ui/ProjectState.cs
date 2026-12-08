@@ -33,4 +33,7 @@ internal sealed class ProjectState(ProjectInfo info)
     public ClaudeSession? Active => ActiveSession >= 0 && ActiveSession < Sessions.Count ? Sessions[ActiveSession] : null;
 
     public int ChangeCount => Status?.Entries.Count ?? 0;
+
+    /// <summary>Opened folders need not be Git repositories; Git features stay off until one is initialized.</summary>
+    public bool IsGit => ProjectScanner.IsRepo(Info.Path);
 }

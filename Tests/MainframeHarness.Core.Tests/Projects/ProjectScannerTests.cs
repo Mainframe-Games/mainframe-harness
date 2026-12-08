@@ -48,4 +48,23 @@ public sealed class ProjectScannerTests : IDisposable
         var found = ProjectScanner.Scan([_root, "/nonexistent-harness-root"], new HashSet<string> { a });
         Assert.Equal(new[] { "b", Path.GetFileName(_root) }.Order(), found.Select(p => p.Name).Order());
     }
+
+    [Fact]
+    public void OpenedFoldersAreListedGitOrNotWithoutDuplicates()
+    {
+        var repo = Make("repo");
+        var plain = Path.Combine(_root, "plain", "folder");
+        Directory.CreateDirectory(plain);
+        File.WriteAllText(Path.Combine(plain, "justfile"), "");
+        var missing = Path.Combine(_root, "gone");
+        var hidden = Path.Combine(_root, "hidden");
+        Directory.CreateDirectory(hidden);
+
+        var list = ProjectScanner.Scan([_root], [plain + "/", repo, missing, hidden], new HashSet<string> { hidden });
+
+        Assert.Equal(["folder", "repo"], list.Select(p => p.Name));
+        Assert.True(list[0].HasJustfile);
+        Assert.False(ProjectScanner.IsRepo(plain));
+        Assert.True(ProjectScanner.IsRepo(repo));
+    }
 }

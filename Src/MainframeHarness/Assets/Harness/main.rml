@@ -11,16 +11,19 @@
     <input id="jump" class="text" type="text" placeholder="Jump to project, doc or just recipe (Cmd+K)"/>
     <div class="spacer"></div>
     <div id="topbar-status" class="dim small"></div>
+    <div class="btn icon-only" data-action="settings" title="Settings (Cmd+,)"><img class="ic" src="icons/settings.svg"/></div>
   </div>
   <div id="jump-results" class="hidden"></div>
 
   <div id="content">
     <div id="sidebar">
       <div class="row label"><div class="spacer">PROJECTS</div>
+        <div class="btn icon-only" data-action="open-folder" title="Open Folder (Cmd+O)"><img class="ic ic-sm" src="icons/plus.svg"/></div>
         <div class="btn icon-only" data-action="refresh-projects" title="Rescan projects"><img class="ic ic-sm" src="icons/refresh.svg"/></div></div>
       <div id="project-list"></div>
     </div>
 
+    <div id="split-sidebar" class="split-v" data-split="sidebar"></div>
     <div id="main-view">
       <div id="project-header" class="row">
         <div class="col" style="flex: 1 1 0dp; overflow: hidden; margin-right: 8dp;">
@@ -30,7 +33,7 @@
         <div class="btn" data-action="open-vscode" title="Open in VS Code"><img class="ic c-blue" src="icons/code.svg"/>VS Code</div>
         <div class="btn" data-action="show-git-view" title="Git view: graph, branches, worktrees"><img class="ic c-amber" src="icons/branch.svg"/>Git</div>
         <div class="btn" data-action="open-github" title="Open the repository on GitHub"><img class="ic" src="icons/github.svg"/>GitHub</div>
-        <div class="btn icon-only" data-action="open-terminal" title="Terminal in this project"><img class="ic" src="icons/terminal.svg"/></div>
+        <div class="btn icon-only" data-action="show-terminal" title="Terminal tab for this project"><img class="ic" src="icons/terminal.svg"/></div>
         <div class="btn icon-only" data-action="open-finder" title="Reveal in Finder"><img class="ic" src="icons/folder.svg"/></div>
         <select id="just-select" title="just recipes"></select>
         <div class="btn primary" data-action="run-just" title="Run the selected just recipe"><img class="ic" src="icons/play.svg"/>Run</div>
@@ -54,18 +57,13 @@
           <textarea id="composer-input" placeholder="Message Claude Code. Enter sends, Shift+Enter is a new line, hold Option+Space to dictate."></textarea>
           <div class="row">
             <select id="perm-mode" title="Permission mode">
-              <option value="acceptEdits">accept edits</option>
               <option value="auto">auto</option>
+              <option value="acceptEdits">accept edits</option>
               <option value="default">ask (default)</option>
               <option value="plan">plan</option>
               <option value="bypassPermissions">bypass permissions</option>
             </select>
-            <select id="model-select" title="Model">
-              <option value="">default model</option>
-              <option value="opus">opus</option>
-              <option value="sonnet">sonnet</option>
-              <option value="haiku">haiku</option>
-            </select>
+            <div id="model-btn" class="btn" data-action="pick-model" title="Model (Shift+Cmd+M, or type /model)"></div>
             <div id="session-info" class="dim small"></div>
             <div class="spacer"></div>
             <div id="dictation-state"></div>
@@ -83,15 +81,25 @@
       </div>
     </div>
 
+    <div id="split-side" class="split-v" data-split="side"></div>
     <div id="side-panel">
       <div id="side-tabs" class="row">
         <div class="ptab sel" data-action="side-tab" data-arg="git">Git</div>
         <div class="ptab" data-action="side-tab" data-arg="docs">Docs</div>
         <div class="ptab" data-action="side-tab" data-arg="flow">Workflow</div>
+        <div class="ptab" data-action="side-tab" data-arg="term">Terminal</div>
       </div>
       <div id="side-git" class="pbody"></div>
       <div id="side-docs" class="pbody hidden"></div>
       <div id="side-flow" class="pbody hidden"></div>
+      <div id="side-term" class="hidden">
+        <div class="row" style="padding: 6dp 10dp; border-bottom: 1dp #2c3039;"><div id="term-cwd" class="spacer mono small dim ellipsis"></div>
+          <div class="btn icon-only" data-action="term-stop" title="Stop the running command"><img class="ic ic-sm" src="icons/stop.svg"/></div>
+          <div class="btn icon-only" data-action="term-clear" title="Clear"><img class="ic ic-sm" src="icons/trash.svg"/></div>
+          <div class="btn icon-only" data-action="open-terminal" title="Open in Terminal.app"><img class="ic ic-sm" src="icons/external.svg"/></div></div>
+        <div id="term-out"></div>
+        <div style="padding: 8dp 10dp;"><input id="term-input" class="text mono" type="text" placeholder="$ command (Enter runs, Up/Down history)"/></div>
+      </div>
       <div id="commit-box" style="padding: 8dp 14dp 12dp 14dp; border-top: 1dp #2c3039;">
         <input id="commit-msg" class="text" type="text" placeholder="Commit message"/>
         <div class="row btnrow" style="margin-top: 8dp;">
@@ -115,21 +123,26 @@
         <div class="btn" data-action="git-new-worktree" title="New worktree"><img class="ic" src="icons/worktree.svg"/>Worktree</div>
         <div class="btn" data-action="git-stash" title="Stash changes"><img class="ic" src="icons/stash.svg"/>Stash</div>
         <div class="btn" data-action="open-github" title="Open on GitHub"><img class="ic" src="icons/external.svg"/>GitHub</div>
-        <div class="btn" data-action="open-terminal" title="Terminal here"><img class="ic" src="icons/terminal.svg"/>Terminal</div>
+        <div class="btn" data-action="show-terminal" title="Terminal tab"><img class="ic" src="icons/terminal.svg"/>Terminal</div>
         <div class="btn" data-action="git-refresh" title="Refresh"><img class="ic" src="icons/refresh.svg"/>Refresh</div>
       </div>
       <div id="git-body">
         <div id="refs"></div>
+        <div class="split-v" data-split="refs"></div>
         <div id="graph-col">
           <div id="graph-head" class="row"><div style="width: 100dp;">GRAPH</div><div class="spacer">DESCRIPTION</div><div class="gauthor">AUTHOR</div><div class="gdate">DATE</div><div class="gsha">SHA</div></div>
           <div id="graph"></div>
-          <div id="commit-detail"><div id="cd-left"></div><div id="cd-right"></div></div>
+          <div class="split-h" data-split="detail"></div>
+          <div id="commit-detail"><div id="cd-left"></div><div class="split-v" data-split="cdleft"></div><div id="cd-right"></div></div>
         </div>
       </div>
     </div>
   </div>
 
   <div id="statusbar" class="row"><div id="status-text" class="spacer"></div><div class="mono">Rendered by Mainframe Engine · RmlUi</div></div>
+
+  <div id="model-menu" class="hidden"></div>
+  <div id="settings-backdrop" class="hidden"><div id="settings"><div id="settings-body"></div></div></div>
 
   <div id="dialog-backdrop" class="hidden">
     <div id="dialog">

@@ -1,6 +1,6 @@
 namespace MainframeHarness.Core.Projects;
 
-/// <summary>A git repository the harness lists.</summary>
+/// <summary>A folder the harness lists: a Git repository under a root, or any folder opened directly.</summary>
 public sealed record ProjectInfo(string Name, string Path, bool HasWorkflow, bool HasJustfile);
 
 /// <summary>Finds the projects under the configured roots.</summary>
@@ -37,13 +37,36 @@ public static class ProjectScanner
         {
             if (found.ContainsKey(dir) || hiddenPaths.Contains(dir) || !IsRepo(dir))
                 return;
-            found[dir] = new ProjectInfo(System.IO.Path.GetFileName(dir), dir,
-                File.Exists(System.IO.Path.Combine(dir, ".agents", "workflow.md")),
-                JustfileNames.Any(n => File.Exists(System.IO.Path.Combine(dir, n))));
+            found[dir] = Describe(dir);
         }
     }
 
-    private static bool IsRepo(string dir)
+    /// <summary>
+    /// The projects under <paramref name="roots"/> plus the folders opened directly (<paramref name="folders"/>, Git or
+    /// not, skipped when missing), sorted by name and without duplicates or <paramref name="hiddenPaths"/>.
+    /// </summary>
+    public static IReadOnlyList<ProjectInfo> Scan(IEnumerable<string> roots, IEnumerable<string> folders, IReadOnlySet<string> hiddenPaths)
+    {
+        var all = Scan(roots, hiddenPaths).ToDictionary(p => p.Path, StringComparer.Ordinal);
+        foreach (var folder in folders)
+        {
+            string full;
+            try { full = System.IO.Path.GetFullPath(folder).TrimEnd('/', '\\'); }
+            catch (ArgumentException) { continue; }
+            if (full.Length > 0 && Directory.Exists(full) && !hiddenPaths.Contains(full))
+                all.TryAdd(full, Describe(full));
+        }
+
+        return all.Values.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Path, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>The project for one folder (it need not be a Git repository).</summary>
+    public static ProjectInfo Describe(string dir) => new(System.IO.Path.GetFileName(dir.TrimEnd('/', '\\')), dir,
+        File.Exists(System.IO.Path.Combine(dir, ".agents", "workflow.md")),
+        JustfileNames.Any(n => File.Exists(System.IO.Path.Combine(dir, n))));
+
+    /// <summary>True when the folder holds a <c>.git</c> folder or file (a worktree).</summary>
+    public static bool IsRepo(string dir)
     {
         var git = System.IO.Path.Combine(dir, ".git");
         return Directory.Exists(git) || File.Exists(git);

@@ -39,6 +39,10 @@ internal sealed partial class HarnessUi : UiDocument
         if (_options.View == "git")
             _gitViewOpen = true;
         LoadSettingsAndProjects();
+        if (_options.ScreenshotPath is null)
+            InstallMenuBar();
+        ApplyPanelSizes();
+        RenderModel();
         if (_options.Model is { } model)
             _settings.Model = model;
         if (GetElementById("model-select") is { } modelSelect)
@@ -52,6 +56,12 @@ internal sealed partial class HarnessUi : UiDocument
         if (_options.Doc is { } doc && CurrentPath is { } root)
             OpenDoc(Path.Combine(root, doc));
         ApplyViewState();
+        foreach (var action in _options.Actions)
+        {
+            var colon = action.IndexOf(':', StringComparison.Ordinal);
+            if (_actions.TryGetValue(colon < 0 ? action : action[..colon], out var run))
+                run(colon < 0 ? null : action[(colon + 1)..]);
+        }
     }
 
     protected override void OnLoaded()
@@ -59,10 +69,16 @@ internal sealed partial class HarnessUi : UiDocument
         base.OnLoaded();
         var root = Document.AsElement();
         root.AddEventListener("click", OnClick);
-        root.AddEventListener("keydown", OnKeyDown);
+        // Capture phase: RmlUi's text widgets stop keydown propagation (Enter would never reach a bubble listener),
+        // and stopping it here keeps Enter from inserting a new line in the composer.
+        root.AddEventListener("keydown", OnKeyDown, inCapturePhase: true);
         root.AddEventListener("keyup", OnKeyUp);
+        root.AddEventListener("mousedown", OnMouseDown);
+        root.AddEventListener("mousemove", OnMouseMove);
+        root.AddEventListener("mouseup", OnMouseUp);
         root.AddEventListener("change", OnChange);
         _rmlCache.Clear();
+        ApplyPanelSizes();
         ApplyViewState();
     }
 
@@ -70,6 +86,8 @@ internal sealed partial class HarnessUi : UiDocument
     {
         base.OnProcess(gameTime);
         _ui.Drain();
+        DrainCommands();
+        TickTerminal();
         TickProjects();
         TickSessions();
         TickGit();
@@ -91,7 +109,13 @@ internal sealed partial class HarnessUi : UiDocument
     {
         void On(string name, Action<string?> handler) => _actions[name] = handler;
         On("side-tab", arg => { _sideTab = arg ?? "git"; ApplyViewState(); });
-        On("show-git-view", _ => { _gitViewOpen = true; ApplyViewState(); RefreshGitView(); });
+        On("show-git-view", _ =>
+        {
+            if (_current is { IsGit: false }) { SetStatus("Not a Git repository: use Initialize Git in the Git panel."); return; }
+            _gitViewOpen = true;
+            ApplyViewState();
+            RefreshGitView();
+        });
         On("hide-git-view", _ => { _gitViewOpen = false; ApplyViewState(); });
         On("dialog-ok", _ => CloseDialog(true));
         On("dialog-cancel", _ => CloseDialog(false));
@@ -102,6 +126,10 @@ internal sealed partial class HarnessUi : UiDocument
         RegisterDocsActions(On);
         RegisterJustActions(On);
         RegisterDictationActions(On);
+        RegisterCommandActions(On);
+        RegisterSettingsActions(On);
+        RegisterTerminalActions(On);
+        RegisterLayoutActions(On);
     }
 
     private void OnClick(RmlEvent e)
@@ -186,9 +214,23 @@ internal sealed partial class HarnessUi : UiDocument
             return;
         }
 
+        if (targetId == "term-input" && OnTerminalKey(key))
+        {
+            e.StopPropagation();
+            return;
+        }
+
         if (targetId == "jump")
         {
             OnJumpKey(key);
+            return;
+        }
+
+        if (key == RmlKey.Escape && (_modelMenuOpen || _settingsOpen))
+        {
+            _modelMenuOpen = _settingsOpen = false;
+            RenderModel();
+            RenderSettings();
             return;
         }
 
@@ -265,6 +307,9 @@ internal sealed partial class HarnessUi : UiDocument
         SetHidden("side-git", _sideTab != "git");
         SetHidden("side-docs", _sideTab != "docs");
         SetHidden("side-flow", _sideTab != "flow");
+        SetHidden("side-term", _sideTab != "term");
+        SetHidden("split-sidebar", _gitViewOpen);
+        SetHidden("split-side", _gitViewOpen);
         SetHidden("commit-box", _sideTab != "git");
         SetHidden("doc-head", !_docOpen);
         SetHidden("doc-view", !_docOpen);

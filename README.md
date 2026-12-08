@@ -15,7 +15,7 @@ Work on Mainframe spans about fifteen repositories, with several Claude Code ses
 once. Each project used to mean a terminal for `claude`, another for `just`, VS Code, a Git GUI, a browser tab for the
 PR and a Finder window. The harness puts all of that behind one project list:
 
-- **See everything at a glance.** Every Git repository under `~/mainframe`, its branch, its changes, open PRs, and
+- **See everything at a glance.** Every project you open or keep in a projects folder, its branch, its changes, open PRs, and
   which Claude sessions are working or waiting for you.
 - **Talk to Claude Code where the code is.** Sessions per project and per worktree, typed or dictated, resumable, and
   shared with the `claude` CLI.
@@ -26,11 +26,19 @@ PR and a Finder window. The harness puts all of that behind one project list:
 
 ### Projects
 
-- Every Git repository under the configured roots (default `~/mainframe`), with branch, change count and a dot for
-  changes, an open PR, a working session or a session that needs you. Status refreshes in the background.
+- **Open any folder** (File › Open Folder, ⌘O, or **+** in the sidebar), Git repository or not, or add a **projects
+  folder** (⇧⌘O) to list every Git repository directly inside it. Each project shows its branch, change count and a dot
+  for changes, an open PR, a working session or a session that needs you. Status refreshes in the background. A folder
+  without Git offers **Initialize Git**.
 - The project header opens the project in **VS Code**, on **GitHub**, in **Terminal** and in **Finder** with one click,
   and runs any `just` recipe with live output.
 - **Jump to anything** with ⌘K: projects, docs and `just` recipes.
+- **A native macOS menu bar** (app, File, Edit, View, Go, Window, Help) with the usual shortcuts; ⌘C/⌘V/⌘A/⌘Z work in
+  every text field.
+- **Resizable panels:** drag the edges of the sidebar, the side panel, and the Git view's refs, commit list and commit
+  detail. Sizes are kept; View › Reset Panel Sizes restores them.
+- **Settings** (⌘, or the gear): projects folders, opened folders, hidden projects, permission mode, model, bypass
+  permissions, dictation, and the settings file.
 
 ### Claude Code
 
@@ -38,8 +46,12 @@ PR and a Finder window. The harness puts all of that behind one project list:
   works as in the terminal.
 - The transcript shows messages (markdown), thinking, tool calls (click to expand their output), the plan, cost and
   model. A stop button interrupts the turn.
-- Pick the permission mode and model per message. When Claude is denied a tool, **Allow and continue** grants it and
-  resumes.
+- **Model picker** like Claude Code's: the composer shows the model in use (the one the session reports); click it, press
+  ⇧⌘M or type `/model` to choose Default, Opus, Sonnet, Haiku, Fable 5.2 or any model id (`/model <name>` switches
+  directly).
+- **Permission mode** per message, **auto** by default. **Bypass permissions** is available by default
+  (`--allow-dangerously-skip-permissions`: offered, never the starting mode); turn it off in Settings. When Claude is
+  denied a tool, **Allow and continue** grants it and resumes.
 - Sessions are Claude Code's own: the empty tab lists the project's stored sessions (from the CLI's session store) to
   resume, and open tabs come back after a restart.
 - **Dictation:** hold ⌥Space (or click the mic) to record; Whisper transcribes on the device and the text lands in the
@@ -56,6 +68,12 @@ PR and a Finder window. The harness puts all of that behind one project list:
   pop, drop) and submodules; the selected commit's message, files and diff, with **Ask Claude**, **Open on GitHub** and
   **New branch here**.
 - Fetch, pull (rebase, autostash), push, new branch, new worktree, stash. Everything destructive confirms first.
+
+### Terminal
+
+- The **Terminal** tab (or the `>_` button) is a shell per project inside the app: each line runs with zsh in the
+  project's folder, `cd` and `clear` work, Up/Down recall, a stop button kills the command. It is a command console, not
+  a terminal emulator: full-screen programs need Terminal.app (Go › Open in Terminal).
 
 ### Docs and workflow
 
@@ -84,10 +102,14 @@ just run --project ~/mainframe/mainframe-engine --view git
 | ⌘K | Jump to a project, doc or recipe |
 | Enter / Shift+Enter | Send / new line in the composer |
 | hold ⌥Space | Dictate |
-| Esc | Close the doc or the Git view |
+| ⌘O / ⇧⌘O | Open a folder / add a projects folder |
+| ⌘, | Settings |
+| ⇧⌘M or `/model` | Choose the model |
+| Esc | Close the doc, a menu, Settings or the Git view |
 
-Settings live in `~/.mainframe/harness/settings.json`: project roots, hidden projects, permission mode, model and the
-open sessions.
+Settings live in `~/.mainframe/harness/settings.json` (and in the Settings window): projects folders, opened folders,
+hidden projects, permission mode, bypass permissions, model, panel sizes and the open sessions. A new install lists no
+projects until you open a folder or add a projects folder.
 
 ## How it works
 

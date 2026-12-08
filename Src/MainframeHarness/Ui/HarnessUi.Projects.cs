@@ -63,7 +63,7 @@ internal sealed partial class HarnessUi
     private void ScanProjects()
     {
         var hidden = new HashSet<string>(_settings.HiddenProjects, StringComparer.Ordinal);
-        var found = ProjectScanner.Scan(_settings.Roots, hidden);
+        var found = ProjectScanner.Scan(_settings.Roots, _settings.Projects, hidden);
         if (_options.ShowProjects is { } only)
             found = found.Where(p => only.Contains(p.Name, StringComparer.Ordinal)).ToList();
         var keep = new Dictionary<string, ProjectState>(_projects.Select(p => KeyValuePair.Create(p.Info.Path, p)), StringComparer.Ordinal);
@@ -122,8 +122,10 @@ internal sealed partial class HarnessUi
 
     private void RefreshStatus(ProjectState project)
     {
-        project.StatusLoading = true;
         project.StatusTime = DateTime.UtcNow;
+        if (!project.IsGit)
+            return;
+        project.StatusLoading = true;
         _ui.Run(() => project.Git.StatusAsync(), status =>
         {
             project.StatusLoading = false;
@@ -154,7 +156,7 @@ internal sealed partial class HarnessUi
         {
             var sel = p == _current ? " sel" : "";
             var branch = p.Status?.Branch ?? (p.Status?.IsDetached == true ? "detached" : "…");
-            var meta = p.Status is null ? "" : p.ChangeCount == 0 ? $"{branch} · clean" : $"{branch} · {p.ChangeCount} changed";
+            var meta = !p.IsGit ? "folder · no Git" : p.Status is null ? "" : p.ChangeCount == 0 ? $"{branch} · clean" : $"{branch} · {p.ChangeCount} changed";
             if (p.PullRequest is not null)
                 meta += " · PR";
             var dot = p.Sessions.Any(s => s.State == Core.Claude.SessionState.NeedsYou) ? "needs"

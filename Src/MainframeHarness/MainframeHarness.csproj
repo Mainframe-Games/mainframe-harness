@@ -3,6 +3,13 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>MainframeHarness</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- macOS dev bundle (the engine package's DevAppBundle.targets): `dotnet run` starts bin/…/Mainframe Harness.app, so
+         the menu bar and Dock say "Mainframe Harness", and the Info.plist carries the microphone prompt dictation needs. -->
+    <MacAppDisplayName>Mainframe Harness</MacAppDisplayName>
+    <MacAppBundleId>com.mainframegames.harness</MacAppBundleId>
+    <MacAppIcon>AppIcon.png</MacAppIcon>
+    <MacInfoPlistTemplate>$(MSBuildThisFileDirectory)Info.plist.in</MacInfoPlistTemplate>
     <RootNamespace>MainframeHarness</RootNamespace>
     <Product>Mainframe Harness</Product>
   </PropertyGroup>
