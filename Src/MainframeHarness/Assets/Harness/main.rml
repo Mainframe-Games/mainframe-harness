@@ -94,11 +94,11 @@
       <div id="side-flow" class="pbody hidden"></div>
       <div id="side-term" class="hidden">
         <div class="row" style="padding: 6dp 10dp; border-bottom: 1dp #2c3039;"><div id="term-cwd" class="spacer mono small dim ellipsis"></div>
-          <div class="btn icon-only" data-action="term-stop" title="Stop the running command"><img class="ic ic-sm" src="icons/stop.svg"/></div>
+          <div class="btn icon-only" data-action="term-restart" title="Restart the shell"><img class="ic ic-sm" src="icons/refresh.svg"/></div>
           <div class="btn icon-only" data-action="term-clear" title="Clear"><img class="ic ic-sm" src="icons/trash.svg"/></div>
           <div class="btn icon-only" data-action="open-terminal" title="Open in Terminal.app"><img class="ic ic-sm" src="icons/external.svg"/></div></div>
-        <div id="term-out"></div>
-        <div style="padding: 8dp 10dp;"><input id="term-input" class="text mono" type="text" placeholder="$ command (Enter runs, Up/Down history)"/></div>
+        <div id="term-out" data-action="term-focus"></div>
+        <input id="term-capture" type="text"/>
       </div>
       <div id="commit-box" style="padding: 8dp 14dp 12dp 14dp; border-top: 1dp #2c3039;">
         <input id="commit-msg" class="text" type="text" placeholder="Commit message"/>

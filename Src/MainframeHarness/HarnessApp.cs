@@ -34,6 +34,7 @@ public sealed class HarnessApp : Engine
         base.OnLoad();
         Renderer.SetClearColor(0.09f, 0.098f, 0.118f);
         var layer = new UiLayer { Name = "Harness", Layer = 0, ScaleMode = UiScaleMode.Dpi };
+        MainframeHarness.Ui.HarnessUi.LoadTerminalFont();
         _ui = new Ui.HarnessUi(this, _options);
         layer.AddChild(_ui);
         Root.AddChild(layer);

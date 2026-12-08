@@ -104,7 +104,7 @@ internal sealed partial class HarnessUi
             if (arg?.Split('=', 2) is not [var id, var text] || GetElementById(id) is not { } field) return;
             field.Focus();
             field.Value = text;
-            SendEditKey(RmlKey.Return, RmlKeyModifiers.None);
+            SendKey(RmlKey.Return, RmlKeyModifiers.None, editCommand: false);
         });
         on("edit-undo", _ => SendEditKey(RmlKey.Z, RmlKeyModifiers.Ctrl));
         on("edit-redo", _ => SendEditKey(RmlKey.Y, RmlKeyModifiers.Ctrl));
@@ -130,12 +130,18 @@ internal sealed partial class HarnessUi
     /// The Edit menu takes ⌘X/C/V/A/Z before the window sees them; RmlUi's text fields only know the Ctrl shortcuts, so
     /// the key goes to the focused field as Ctrl+key (which also makes ⌘C/⌘V work at all in RmlUi on macOS).
     /// </summary>
-    private void SendEditKey(RmlKey key, RmlKeyModifiers modifiers)
+    private void SendEditKey(RmlKey key, RmlKeyModifiers modifiers) => SendKey(key, modifiers, editCommand: true);
+
+    private void SendKey(RmlKey key, RmlKeyModifiers modifiers, bool editCommand)
     {
         if (Parent is UiLayer { Context: { } context })
         {
+            // Not a Ctrl+key for the terminal: Paste fills its hidden input, which goes to the shell (bracketed).
+            _injectingEditKey = editCommand;
+            _pastePending |= editCommand && key == RmlKey.V;
             context.ProcessKeyDown(key, modifiers);
             context.ProcessKeyUp(key, modifiers);
+            _injectingEditKey = false;
         }
     }
 

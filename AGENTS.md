@@ -48,5 +48,9 @@ just screenshots  # regenerate docs/images (README)
   Background work goes through `_ui.Run`, whose callback runs on the main thread.
 - The text widget stops keydown propagation: the root keydown listener is in the capture phase. Its shortcuts are Ctrl
   only, so the Edit menu sends Ctrl+key to the context (`SendEditKey`): that is how ⌘C/⌘V work on macOS.
+- The Terminal tab: `Core/Terminal/PtyShell` (the login shell on a PTY through the system `script`; size set with
+  `stty` on its tty) and `TerminalScreen` (an xterm screen, unit tested); `HarnessUi.Terminal` draws cells as spans and
+  feeds keys from a hidden input. Its font loads before the document (RmlUi keeps a failed lookup), spaces are `&#160;`
+  (RmlUi drops whitespace-only spans), and RmlUi reports no element sizes, so the grid comes from the panel width.
 - `--action name[:arg]` (repeatable) runs any UI action at start: `settings`, `pick-model`, `show-terminal`,
   `panel-size:sidebar=320`, `type-enter:<input id>=<text>` (a real Return keydown). Use it for screenshots and checks.

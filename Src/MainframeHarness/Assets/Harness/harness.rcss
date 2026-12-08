@@ -273,10 +273,10 @@ table.md-table thead td { font-weight: bold; }
 .set-k { width: 130dp; flex: 0 0 auto; color: #c9cedb; }
 .chip { cursor: pointer; }
 .chip.on { background-color: #1d4ed8; color: #ffffff; }
-#side-term { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; }
-#term-out { flex: 1 1 auto; overflow-y: auto; padding: 8dp 10dp; background-color: #121418; font-family: "Roboto Mono"; font-size: 11dp; }
-.tl { white-space: pre-wrap; line-height: 1.35; }
-#term-input { width: 100%; }
+#side-term { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+#term-out { flex: 1 1 auto; overflow-y: auto; padding: 8dp 10dp; background-color: #121418; font-family: TermMono; font-size: 12dp; color: #d4d4d4; cursor: text; }
+.tl { height: 15dp; line-height: 15dp; white-space: pre; overflow: hidden; }
+#term-capture { position: absolute; left: 0dp; bottom: 0dp; width: 1dp; height: 1dp; opacity: 0; }
 
 /* Last, and id-qualified: RmlUi has no !important, and id rules that set display would beat a bare class. */
 .hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #side-term.hidden, #model-menu.hidden, #settings-backdrop.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #side-docs.hidden, #side-flow.hidden, #side-git.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden { display: none; }
