@@ -130,6 +130,18 @@ public sealed class MarkdownToRmlTests
     [InlineData("- \n- ")]
     public void NeverThrowsAndStaysWellFormed(string md) => C(md);
 
+    // RmlUi rejects a whole SetRml string with a stray {{ or }}: braces must never reach it raw (issue #4).
+    [Theory]
+    [InlineData("C# `$\"stash@{{{i}}}\"` and {\"a\":{\"b\":1}}")]
+    [InlineData("```\nvar s = $\"{{x}}\";\n```")]
+    public void BracesAreEscaped(string md)
+    {
+        var r = C(md);
+        Assert.DoesNotContain("{", r);
+        Assert.DoesNotContain("}", r);
+        Assert.Contains("&#123;", r);
+    }
+
     [Fact]
     public void RealAgentsMdIsWellFormed()
     {

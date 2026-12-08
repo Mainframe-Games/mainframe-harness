@@ -20,6 +20,9 @@ internal static class Markup
                 case '>': sb.Append("&gt;"); break;
                 case '"': sb.Append("&quot;"); break;
                 case '\'': sb.Append("&#39;"); break;
+                // RmlUi rejects a whole SetRml string that holds a stray {{ or }} (data-expression syntax).
+                case '{': sb.Append("&#123;"); break;
+                case '}': sb.Append("&#125;"); break;
                 case '\t': sb.Append("    "); break;
                 case '→': sb.Append("-&gt;"); break;
                 case '←': sb.Append("&lt;-"); break;
