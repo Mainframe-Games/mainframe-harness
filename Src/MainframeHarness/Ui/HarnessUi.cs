@@ -101,6 +101,7 @@ internal sealed partial class HarnessUi : UiDocument
         SaveSettings();
         StopAllSessions();
         StopDictation();
+        StopTerminals();
     }
 
     // ── Click routing ────────────────────────────────────────────────────────
@@ -214,7 +215,7 @@ internal sealed partial class HarnessUi : UiDocument
             return;
         }
 
-        if (targetId == "term-input" && OnTerminalKey(key))
+        if (targetId == "term-capture" && OnTerminalKey(e))
         {
             e.StopPropagation();
             return;

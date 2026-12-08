@@ -73,9 +73,11 @@ PR and a Finder window. The harness puts all of that behind one project list:
 
 ### Terminal
 
-- The **Terminal** tab (or the `>_` button) is a shell per project inside the app: each line runs with zsh in the
-  project's folder, `cd` and `clear` work, Up/Down recall, a stop button kills the command. It is a command console, not
-  a terminal emulator: full-screen programs need Terminal.app (Go › Open in Terminal).
+- The **Terminal** tab (or the `>_` button) is your own login shell (`$SHELL -l`) on a real pseudo-terminal, one per
+  project, like VS Code's integrated terminal: your prompt (starship, p10k), aliases and colours (16, 256 and 24-bit),
+  Nerd Font icons (it uses your installed Nerd Font Mono, else Menlo), Ctrl+C/D/Z/R, Tab completion, history,
+  full-screen programs (vim, less, htop) on the alternate screen, ⌘V paste (bracketed), and scrollback. It resizes with
+  the panel.
 
 ### Docs and workflow
 
