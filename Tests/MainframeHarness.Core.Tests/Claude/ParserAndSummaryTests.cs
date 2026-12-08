@@ -14,6 +14,28 @@ public class ParserAndSummaryTests
     }
 
     [Fact]
+    public void InitContext()
+    {
+        var e = Assert.IsType<SystemInitEvent>(StreamJsonParser.Parse(Fixtures.FullInit));
+        Assert.Equal("acceptEdits", e.Context.PermissionMode);
+        Assert.Equal("2.1.267", e.Context.Version);
+        Assert.Equal(["ponytail", "superpowers:brainstorming"], e.Context.Skills);
+        Assert.Equal(["superpowers"], e.Context.Plugins);
+        Assert.Equal(["/tmp/x/memory/"], e.Context.MemoryPaths);
+        Assert.Equal(("claude.ai Sentry", "needs-auth"), (e.Context.McpServers[1].Name, e.Context.McpServers[1].Status));
+    }
+
+    [Fact]
+    public void InitWithoutContextFields()
+    {
+        var e = Assert.IsType<SystemInitEvent>(StreamJsonParser.Parse(Fixtures.Init));
+        Assert.Equal("/tmp/x", e.Context.Cwd);
+        Assert.Empty(e.Context.Skills);
+        Assert.Empty(e.Context.McpServers);
+        Assert.Empty(e.Context.MemoryPaths);
+    }
+
+    [Fact]
     public void AssistantTextAndToolUse()
     {
         var t = Assert.IsType<AssistantEvent>(StreamJsonParser.Parse(Fixtures.Text));

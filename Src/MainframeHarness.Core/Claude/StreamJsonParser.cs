@@ -11,8 +11,17 @@ public sealed record ThinkingBlock(string Text) : ContentBlock;
 public sealed record ToolUseBlock(string Id, string Name, JsonElement Input) : ContentBlock;
 public sealed record ToolResultBlock(string ToolUseId, string Content, bool IsError) : ContentBlock;
 
-/// <summary>system/init: the session id and model.</summary>
-public sealed record SystemInitEvent(string? SessionId, string? Model) : ClaudeEvent;
+/// <summary>One MCP server the CLI loaded: status is "connected", "failed" or "needs-auth".</summary>
+public sealed record McpServer(string Name, string Status);
+
+/// <summary>What the CLI loaded for this session, from system/init. Lists are empty, never null.</summary>
+public sealed record SessionContext(
+    string? Cwd, string? PermissionMode, string? OutputStyle, string? Version,
+    IReadOnlyList<string> Skills, IReadOnlyList<string> Agents, IReadOnlyList<string> Plugins,
+    IReadOnlyList<McpServer> McpServers, IReadOnlyList<string> MemoryPaths);
+
+/// <summary>system/init: the session id, the model, and everything the session was loaded with.</summary>
+public sealed record SystemInitEvent(string? SessionId, string? Model, SessionContext Context) : ClaudeEvent;
 
 /// <summary>An assistant message (the CLI sends one event per content block, all with the same message id).</summary>
 public sealed record AssistantEvent(string? MessageId, string? Model, IReadOnlyList<ContentBlock> Blocks, bool IsMeta, bool IsSidechain) : ClaudeEvent;
@@ -44,7 +53,8 @@ public static class StreamJsonParser
                 return null;
             return Str(root, "type") switch
             {
-                "system" => Str(root, "subtype") == "init" ? new SystemInitEvent(Str(root, "session_id"), Str(root, "model")) : null,
+                "system" => Str(root, "subtype") == "init"
+                    ? new SystemInitEvent(Str(root, "session_id"), Str(root, "model"), ParseContext(root)) : null,
                 "assistant" => Message(root, out var m, out var blocks)
                     ? new AssistantEvent(Str(m, "id"), Str(m, "model"), blocks, Flag(root, "isMeta"), Sidechain(root)) : null,
                 "user" => Message(root, out _, out var blocks)
@@ -57,6 +67,52 @@ public static class StreamJsonParser
         {
             return null;
         }
+    }
+
+    private static SessionContext ParseContext(JsonElement root)
+    {
+        var servers = new List<McpServer>();
+        if (root.TryGetProperty("mcp_servers", out var mcp) && mcp.ValueKind == JsonValueKind.Array)
+            foreach (var m in mcp.EnumerateArray())
+                if (Str(m, "name") is { } name)
+                    servers.Add(new McpServer(name, Str(m, "status") ?? "unknown"));
+        return new SessionContext(
+            Str(root, "cwd"), Str(root, "permissionMode"), Str(root, "output_style"), Str(root, "claude_code_version"),
+            StringList(root, "skills"), StringList(root, "agents"), NameList(root, "plugins"), servers,
+            ObjectValues(root, "memory_paths"));
+    }
+
+    /// <summary>The string items of an array field; empty when it is absent or another kind.</summary>
+    private static List<string> StringList(JsonElement e, string name)
+    {
+        var list = new List<string>();
+        if (e.TryGetProperty(name, out var arr) && arr.ValueKind == JsonValueKind.Array)
+            foreach (var item in arr.EnumerateArray())
+                if (item.ValueKind == JsonValueKind.String && item.GetString() is { } s)
+                    list.Add(s);
+        return list;
+    }
+
+    /// <summary>The "name" of each object in an array field (plugins).</summary>
+    private static List<string> NameList(JsonElement e, string name)
+    {
+        var list = new List<string>();
+        if (e.TryGetProperty(name, out var arr) && arr.ValueKind == JsonValueKind.Array)
+            foreach (var item in arr.EnumerateArray())
+                if (Str(item, "name") is { } s)
+                    list.Add(s);
+        return list;
+    }
+
+    /// <summary>The string values of an object field (memory_paths maps a kind to a directory).</summary>
+    private static List<string> ObjectValues(JsonElement e, string name)
+    {
+        var list = new List<string>();
+        if (e.TryGetProperty(name, out var obj) && obj.ValueKind == JsonValueKind.Object)
+            foreach (var p in obj.EnumerateObject())
+                if (p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() is { } s)
+                    list.Add(s);
+        return list;
     }
 
     private static ResultEvent ParseResult(JsonElement root)
