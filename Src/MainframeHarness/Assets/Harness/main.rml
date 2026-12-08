@@ -17,7 +17,7 @@
 
   <div id="content">
     <div id="sidebar">
-      <div class="row label"><div class="spacer">PROJECTS</div>
+      <div class="row label"><div id="workspace-btn" class="btn spacer" data-action="pick-workspace" title="Workspace (manage them in Settings)"></div>
         <div class="btn icon-only" data-action="open-folder" title="Open Folder (Cmd+O)"><img class="ic ic-sm" src="icons/plus.svg"/></div>
         <div class="btn icon-only" data-action="refresh-projects" title="Rescan projects"><img class="ic ic-sm" src="icons/refresh.svg"/></div></div>
       <div id="project-list"></div>
@@ -54,7 +54,8 @@
 
       <div id="composer-wrap">
         <div id="composer" class="col">
-          <textarea id="composer-input" placeholder="Message Claude Code. Enter sends, Shift+Enter is a new line, hold Option+Space to dictate."></textarea>
+          <div id="composer-files" class="row hidden"></div>
+          <textarea id="composer-input" placeholder="Message Claude Code. Enter sends, Shift+Enter is a new line, hold Option+Space to dictate. Drop files or paste an image to attach."></textarea>
           <div class="row">
             <select id="perm-mode" title="Permission mode">
               <option value="auto">auto</option>
@@ -142,6 +143,7 @@
   <div id="statusbar" class="row"><div id="status-text" class="spacer"></div><div class="mono">Rendered by Mainframe Engine · RmlUi</div></div>
 
   <div id="model-menu" class="hidden"></div>
+  <div id="workspace-menu" class="hidden"></div>
   <div id="settings-backdrop" class="hidden"><div id="settings"><div id="settings-body"></div></div></div>
 
   <div id="dialog-backdrop" class="hidden">

@@ -30,7 +30,7 @@ internal sealed partial class HarnessUi
             ]),
             ("File", [
                 new("Open Folder…", "open-folder", "o"),
-                new("Add Projects Folder…", "add-root", "o", CmdShift),
+                new("Add All Projects in Folder…", "add-root", "o", CmdShift),
                 MenuEntry.Separator,
                 new("New Claude Session", "session-new", "t"),
                 new("Close Session", "close-session", "w"),
@@ -87,6 +87,7 @@ internal sealed partial class HarnessUi
         on("open-folder", _ => OpenFolder());
         on("add-root", _ => AddProjectsFolder());
         on("remove-project", _ => RemoveProject());
+        on("workspace", arg => { if (arg is not null) SwitchWorkspace(arg); });
         on("close-session", _ => { if (_current is { ActiveSession: >= 0 } p) _actions["session-close"](p.ActiveSession.ToString(System.Globalization.CultureInfo.InvariantCulture)); });
         on("toggle-git-view", _ => _actions[_gitViewOpen ? "hide-git-view" : "show-git-view"](null));
         on("side-git", _ => _actions["side-tab"]("git"));
@@ -106,11 +107,14 @@ internal sealed partial class HarnessUi
             field.Value = text;
             SendKey(RmlKey.Return, RmlKeyModifiers.None, editCommand: false);
         });
+        // The path a Finder drop takes, without a mouse.
+        on("drop", arg => { if (arg is { Length: > 0 }) OnFilesDropped(new FilesDroppedEvent([arg], default)); });
         on("edit-undo", _ => SendEditKey(RmlKey.Z, RmlKeyModifiers.Ctrl));
         on("edit-redo", _ => SendEditKey(RmlKey.Y, RmlKeyModifiers.Ctrl));
         on("edit-cut", _ => SendEditKey(RmlKey.X, RmlKeyModifiers.Ctrl));
         on("edit-copy", _ => SendEditKey(RmlKey.C, RmlKeyModifiers.Ctrl));
-        on("edit-paste", _ => SendEditKey(RmlKey.V, RmlKeyModifiers.Ctrl));
+        // An image on the clipboard becomes a file path in the composer; anything else is a normal paste.
+        on("edit-paste", _ => { if (!PasteImageIntoComposer()) SendEditKey(RmlKey.V, RmlKeyModifiers.Ctrl); });
         on("edit-select-all", _ => SendEditKey(RmlKey.A, RmlKeyModifiers.Ctrl));
     }
 
@@ -158,23 +162,33 @@ internal sealed partial class HarnessUi
     private void OpenFolder() => PickFolder("Open", "Open a folder as a project. It does not need to be a Git repository.", path =>
     {
         path = Path.GetFullPath(path).TrimEnd('/');
-        if (!_settings.Projects.Contains(path) && !_projects.Any(p => PathEquals(p.Info.Path, path)))
-            _settings.Projects.Add(path);
+        if (!_settings.Current.Folders.Contains(path) && !_projects.Any(p => PathEquals(p.Info.Path, path)))
+            _settings.Current.Folders.Add(path);
         _settings.HiddenProjects.Remove(path);
         SaveSettings();
         ScanProjects();
         SelectProject(path);
     });
 
-    /// <summary>File › Add Projects Folder: every Git repository directly inside the folder is listed.</summary>
-    private void AddProjectsFolder() => PickFolder("Add", "Add a folder of projects: every Git repository directly inside it is listed.", path =>
+    /// <summary>
+    /// File › Add All Projects in Folder: every Git repository directly inside the folder joins the workspace as its
+    /// own entry. Nothing keeps scanning afterwards: the list stays whatever the user leaves in it.
+    /// </summary>
+    private void AddProjectsFolder() => PickFolder("Add", "Add every Git repository directly inside a folder to this workspace.", path =>
     {
-        path = Path.GetFullPath(path).TrimEnd('/');
-        if (!_settings.Roots.Contains(path))
-            _settings.Roots.Add(path);
+        var hidden = new HashSet<string>(_settings.HiddenProjects, StringComparer.Ordinal);
+        var added = 0;
+        foreach (var found in Core.Projects.ProjectScanner.Scan([Path.GetFullPath(path).TrimEnd('/')], hidden))
+        {
+            if (_settings.Current.Folders.Contains(found.Path, StringComparer.Ordinal))
+                continue;
+            _settings.Current.Folders.Add(found.Path);
+            added++;
+        }
+
         SaveSettings();
         ScanProjects();
-        SetStatus($"{_projects.Count} projects");
+        SetStatus(added == 0 ? "No new Git repositories in that folder." : $"Added {added} projects to {_settings.Current.Name}.");
     });
 
     /// <summary>Removes the selected project from the list (its files are not touched).</summary>
@@ -182,7 +196,7 @@ internal sealed partial class HarnessUi
     {
         if (_current is not { } p) return;
         var path = p.Info.Path;
-        if (!_settings.Projects.Remove(path))
+        if (!_settings.Current.Folders.Remove(path))
             _settings.HiddenProjects.Add(path); // listed through a projects folder: hide it
         foreach (var s in p.Sessions) s.Dispose();
         _projects.Remove(p);

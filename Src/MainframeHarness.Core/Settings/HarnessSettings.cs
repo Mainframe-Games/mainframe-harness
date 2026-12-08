@@ -3,19 +3,56 @@ using System.Text.Json.Serialization;
 
 namespace MainframeHarness.Core.Settings;
 
+/// <summary>
+/// A named set of project folders: work and personal stay apart, and the sidebar shows one workspace at a time.
+/// </summary>
+public sealed class Workspace
+{
+    public string Name { get; set; } = "";
+
+    /// <summary>The projects in the workspace, one folder each, in the order they were added.</summary>
+    public List<string> Folders { get; set; } = [];
+
+    /// <summary>
+    /// Folders that used to be scanned for repositories. The app expands each into <see cref="Folders"/> once and
+    /// clears this, so a workspace is only ever the folders its owner put in it.
+    /// </summary>
+    public List<string> Roots { get; set; } = [];
+}
+
 /// <summary>The harness's own settings, stored as JSON in <see cref="DefaultPath"/>.</summary>
 public sealed class HarnessSettings
 {
+    public const string DefaultWorkspaceName = "Projects";
+
     private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     /// <summary>~/.mainframe/harness/settings.json</summary>
     public static string DefaultPath => Path.Combine(Home, ".mainframe", "harness", "settings.json");
 
-    /// <summary>Folders whose child repositories are listed (File > Add Projects Folder). None by default.</summary>
+    /// <summary>The workspaces, in the order they are offered. Always at least one after <see cref="Load"/>.</summary>
+    public List<Workspace> Workspaces { get; set; } = [];
+
+    /// <summary>The workspace in view; the first one when the name no longer exists.</summary>
+    public string? CurrentWorkspace { get; set; }
+
+    /// <summary>Settings written before workspaces existed; <see cref="Load"/> moves them into the first workspace.</summary>
     public List<string> Roots { get; set; } = [];
 
-    /// <summary>Folders opened one by one (File > Open Folder), Git repositories or not.</summary>
+    /// <summary>Settings written before workspaces existed; <see cref="Load"/> moves them into the first workspace.</summary>
     public List<string> Projects { get; set; } = [];
+
+    /// <summary>The workspace being shown. Never null: an empty list gets one named <see cref="DefaultWorkspaceName"/>.</summary>
+    [JsonIgnore]
+    public Workspace Current
+    {
+        get
+        {
+            if (Workspaces.Count == 0)
+                Workspaces.Add(new Workspace { Name = DefaultWorkspaceName });
+            return Workspaces.Find(w => w.Name == CurrentWorkspace) ?? Workspaces[0];
+        }
+    }
 
     public List<string> HiddenProjects { get; set; } = [];
     /// <summary>Pinned project paths, in display order.</summary>
@@ -55,6 +92,19 @@ public sealed class HarnessSettings
             loaded.PermissionMode ??= "auto";
             loaded.PanelSizes ??= [];
             loaded.ResolvedModels ??= [];
+            loaded.Workspaces ??= [];
+            loaded.Workspaces.RemoveAll(w => w is null || string.IsNullOrWhiteSpace(w.Name));
+            foreach (var w in loaded.Workspaces)
+            {
+                w.Roots ??= [];
+                w.Folders ??= [];
+            }
+
+            // Written before workspaces existed: the folders already listed become the first workspace.
+            if (loaded.Workspaces.Count == 0 && (loaded.Roots.Count > 0 || loaded.Projects.Count > 0))
+                loaded.Workspaces.Add(new Workspace { Name = DefaultWorkspaceName, Roots = loaded.Roots, Folders = loaded.Projects });
+            loaded.Roots = [];
+            loaded.Projects = [];
             return loaded;
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)

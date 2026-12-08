@@ -113,6 +113,34 @@ internal static unsafe partial class MacNative
             Commands.Enqueue(command);
     }
 
+    /// <summary>
+    /// The clipboard's image as PNG bytes, or null when it holds no image (a screenshot, a copied picture, a file
+    /// copied in Finder). NSImage reads every flavour the pasteboard offers; NSBitmapImageRep re-encodes it as PNG.
+    /// </summary>
+    public static byte[]? ClipboardImagePng()
+    {
+        if (!IsAvailable) return null;
+        var board = Send(Class("NSPasteboard"), Sel("generalPasteboard"));
+        var image = Send(Send(Class("NSImage"), Sel("alloc")), Sel("initWithPasteboard:"), board);
+        if (image == 0) return null;
+        try
+        {
+            var tiff = Send(image, Sel("TIFFRepresentation"));
+            var rep = tiff == 0 ? 0 : Send(Class("NSBitmapImageRep"), Sel("imageRepWithData:"), tiff);
+            // 4 is NSBitmapImageFileTypePNG; no properties.
+            var png = rep == 0 ? 0 : Send(rep, Sel("representationUsingType:properties:"), 4, Send(Class("NSDictionary"), Sel("dictionary")));
+            var length = png == 0 ? 0 : (int)Send(png, Sel("length"));
+            if (length <= 0) return null;
+            var bytes = new byte[length];
+            Marshal.Copy(Send(png, Sel("bytes")), bytes, 0, length);
+            return bytes;
+        }
+        finally
+        {
+            Send(image, Sel("release"));
+        }
+    }
+
     private static nint Class(string name) => objc_getClass(name);
 
     private static nint Sel(string name) => sel_registerName(name);
@@ -140,6 +168,9 @@ internal static unsafe partial class MacNative
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial nint Send(nint receiver, nint selector, nint a);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial nint Send(nint receiver, nint selector, nint a, nint b);
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial nint Send(nint receiver, nint selector, nint a, nint b, nint c);

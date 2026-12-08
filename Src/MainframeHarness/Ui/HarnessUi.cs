@@ -38,7 +38,10 @@ internal sealed partial class HarnessUi : UiDocument
             _sideTab = tab;
         if (_options.View == "git")
             _gitViewOpen = true;
+        if (Tree is { } tree)
+            tree.FilesDropped += OnFilesDropped;
         LoadSettingsAndProjects();
+        RenderWorkspaces();
         if (_options.ScreenshotPath is null)
             InstallMenuBar();
         ApplyPanelSizes();
@@ -93,6 +96,7 @@ internal sealed partial class HarnessUi : UiDocument
         TickGit();
         TickJust();
         TickDictation();
+        TickTranscriptScroll();
         RenderStatus();
     }
 
@@ -227,10 +231,11 @@ internal sealed partial class HarnessUi : UiDocument
             return;
         }
 
-        if (key == RmlKey.Escape && (_modelMenuOpen || _settingsOpen))
+        if (key == RmlKey.Escape && (_modelMenuOpen || _settingsOpen || _workspaceMenuOpen))
         {
-            _modelMenuOpen = _settingsOpen = false;
+            _modelMenuOpen = _settingsOpen = _workspaceMenuOpen = false;
             RenderModel();
+            RenderWorkspaces();
             RenderSettings();
             return;
         }
@@ -256,6 +261,9 @@ internal sealed partial class HarnessUi : UiDocument
     {
         switch (e.Target.Id)
         {
+            case "workspace-select":
+                SwitchWorkspace(e.Target.Value ?? "");
+                break;
             case "perm-mode":
                 OnPermissionModeChanged(e.Target.Value ?? "");
                 break;

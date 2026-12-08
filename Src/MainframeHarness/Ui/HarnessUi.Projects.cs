@@ -9,6 +9,9 @@ internal sealed partial class HarnessUi
 {
     private HarnessSettings _settings = new();
     private readonly List<ProjectState> _projects = [];
+
+    /// <summary>Every project visited this run, by path: switching workspace keeps its sessions alive.</summary>
+    private readonly Dictionary<string, ProjectState> _projectStates = new(StringComparer.Ordinal);
     private ProjectState? _current;
     private DateTime _lastAllStatus;
     private int _statusCursor;
@@ -28,6 +31,7 @@ internal sealed partial class HarnessUi
     private void LoadSettingsAndProjects()
     {
         _settings = HarnessSettings.Load(HarnessSettings.DefaultPath);
+        ExpandLegacyRoots();
         ScanProjects();
         var wanted = _options.Project is { } p ? Path.GetFullPath(p) : _settings.LastProject;
         SelectProject(_projects.FirstOrDefault(x => PathEquals(x.Info.Path, wanted))?.Info.Path ?? _projects.FirstOrDefault()?.Info.Path);
@@ -47,7 +51,7 @@ internal sealed partial class HarnessUi
         if (_options.ScreenshotPath is not null)
             return; // a screenshot run must not change the owner's settings
         _settings.LastProject = CurrentPath;
-        _settings.OpenSessions = _projects
+        _settings.OpenSessions = _projectStates.Values
             .Where(p => p.Sessions.Any(s => s.SessionId is not null))
             .ToDictionary(p => p.Info.Path, p => p.Sessions.Where(s => s.SessionId is not null).Select(s => SavedSessionEntry(p, s)).ToList());
         try
@@ -60,16 +64,37 @@ internal sealed partial class HarnessUi
         }
     }
 
+    /// <summary>
+    /// Settings from when a workspace scanned root folders: each root's repositories become folders of their own, so
+    /// the list is the user's to edit. Runs once, then the roots are gone.
+    /// </summary>
+    private void ExpandLegacyRoots()
+    {
+        var hidden = new HashSet<string>(_settings.HiddenProjects, StringComparer.Ordinal);
+        foreach (var workspace in _settings.Workspaces.Where(w => w.Roots.Count > 0))
+        {
+            foreach (var found in ProjectScanner.Scan(workspace.Roots, hidden))
+                if (!workspace.Folders.Contains(found.Path, StringComparer.Ordinal))
+                    workspace.Folders.Add(found.Path);
+            workspace.Roots.Clear();
+        }
+    }
+
     private void ScanProjects()
     {
         var hidden = new HashSet<string>(_settings.HiddenProjects, StringComparer.Ordinal);
-        var found = ProjectScanner.Scan(_settings.Roots, _settings.Projects, hidden);
+        var found = ProjectScanner.Scan([], _settings.Current.Folders, hidden);
         if (_options.ShowProjects is { } only)
             found = found.Where(p => only.Contains(p.Name, StringComparer.Ordinal)).ToList();
-        var keep = new Dictionary<string, ProjectState>(_projects.Select(p => KeyValuePair.Create(p.Info.Path, p)), StringComparer.Ordinal);
+        foreach (var p in _projects)
+            _projectStates[p.Info.Path] = p;
         _projects.Clear();
         foreach (var info in found)
-            _projects.Add(keep.TryGetValue(info.Path, out var existing) ? existing : new ProjectState(info));
+        {
+            if (!_projectStates.TryGetValue(info.Path, out var existing))
+                _projectStates[info.Path] = existing = new ProjectState(info);
+            _projects.Add(existing);
+        }
         if (_current is not null && !_projects.Contains(_current))
             _projects.Insert(0, _current);
         _lastAllStatus = DateTime.MinValue;
@@ -168,8 +193,103 @@ internal sealed partial class HarnessUi
         }
 
         if (_projects.Count == 0)
-            sb.Append($"<div class=\"dim small\">No Git repositories under {Markup.E(string.Join(", ", _settings.Roots))}.</div>");
+            sb.Append("<div class=\"dim small\">No folders in this workspace yet: use + to add one, or File &gt; Add All Projects in Folder.</div>");
         SetRml("project-list", sb.ToString());
+    }
+
+    /// <summary>
+    /// The switcher: the workspace in view, and a menu of the others. Making, renaming and deleting them lives in
+    /// Settings, so this stays a switch. (It is a menu, not a select: RmlUi keeps a select's old options when its RML
+    /// is replaced, which showed every workspace twice.)
+    /// </summary>
+    private void RenderWorkspaces()
+    {
+        SetRml("workspace-btn", Markup.E(_settings.Current.Name));
+        SetHidden("workspace-menu", !_workspaceMenuOpen);
+        if (!_workspaceMenuOpen)
+            return;
+        var sb = new StringBuilder("<div class=\"label\">WORKSPACE</div>");
+        foreach (var w in _settings.Workspaces)
+            sb.Append($"<div class=\"mrow{(w == _settings.Current ? " sel" : "")}\" {Markup.Act("workspace", w.Name)}>{Markup.E(w.Name)}")
+              .Append($" <span class=\"dim small\">{w.Folders.Count} folders</span></div>");
+        sb.Append($"<div class=\"mrow\" {Markup.Act("settings")}>Manage workspaces…</div>");
+        SetRml("workspace-menu", sb.ToString());
+    }
+
+    /// <summary>Shows another workspace: its own folders, its own projects, the sessions they had left running.</summary>
+    private void SwitchWorkspace(string name)
+    {
+        _workspaceMenuOpen = false;
+        if (name == _settings.Current.Name)
+        {
+            RenderWorkspaces();
+            return;
+        }
+
+        _settings.CurrentWorkspace = name;
+        _current = null;
+        SaveSettings();
+        ScanProjects();
+        SelectProject(_projects.FirstOrDefault()?.Info.Path);
+        RenderWorkspaces();
+        RenderHeader();
+        RenderSessions(force: true);
+        SetStatus($"{name}: {_projects.Count} projects");
+    }
+
+    private void NewWorkspace() => ShowDialog("New workspace", "A workspace is its own set of project folders.", "", "Create", name =>
+    {
+        if (!NameIsFree(name))
+            return;
+        _settings.Workspaces.Add(new Workspace { Name = name });
+        SwitchWorkspace(name);
+        RenderSettings();
+    });
+
+    private void RenameWorkspace(Workspace workspace) => ShowDialog("Rename workspace", "", workspace.Name, "Rename", name =>
+    {
+        if (!NameIsFree(name))
+            return;
+        var wasCurrent = workspace == _settings.Current;
+        workspace.Name = name;
+        if (wasCurrent)
+            _settings.CurrentWorkspace = name;
+        SaveSettings();
+        RenderWorkspaces();
+        RenderSettings();
+    });
+
+    /// <summary>Removes the workspace from the list; the folders on disk are not touched.</summary>
+    private void DeleteWorkspace(Workspace workspace)
+    {
+        if (_settings.Workspaces.Count < 2)
+        {
+            SetStatus("The last workspace cannot be deleted.", error: true);
+            return;
+        }
+
+        Confirm("Delete workspace", $"Remove the workspace {workspace.Name} and its list of folders? The folders themselves are not touched.", "Delete", () =>
+        {
+            var wasCurrent = workspace == _settings.Current;
+            _settings.Workspaces.Remove(workspace);
+            if (wasCurrent)
+                SwitchWorkspace(_settings.Workspaces[0].Name);
+            else
+                SaveSettings();
+            RenderWorkspaces();
+            RenderSettings();
+        });
+    }
+
+    private bool NameIsFree(string name)
+    {
+        if (name.Length == 0)
+            SetStatus("A workspace needs a name.", error: true);
+        else if (_settings.Workspaces.Any(w => w.Name == name))
+            SetStatus($"There is already a workspace called {name}.", error: true);
+        else
+            return true;
+        return false;
     }
 
     private void RenderHeader()
