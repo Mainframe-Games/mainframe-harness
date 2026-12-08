@@ -18,5 +18,8 @@ public sealed class TranscriptItem
     public string? ToolOutput { get; set; }
     public IReadOnlyList<PlanItem> PlanItems { get; set; } = [];
 
+    /// <summary>A Bash call the model asked to run in the background: it keeps going after the turn.</summary>
+    public bool Background { get; set; }
+
     internal string? MessageId { get; set; }
 }

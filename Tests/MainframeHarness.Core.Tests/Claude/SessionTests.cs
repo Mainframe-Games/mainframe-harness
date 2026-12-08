@@ -13,6 +13,16 @@ public class SessionTests
     }
 
     [Fact]
+    public void BackgroundBashIsMarked()
+    {
+        var s = Feed(Fixtures.BashBackground, Fixtures.BashUse);
+        s.DrainChanges();
+        var tools = s.Items.Where(i => i.Kind == TranscriptKind.Tool).ToList();
+        Assert.True(tools[0].Background);
+        Assert.False(tools[1].Background);
+    }
+
+    [Fact]
     public void ItemsOnlyChangeInDrain()
     {
         var s = Feed(Fixtures.Init, Fixtures.Text);
