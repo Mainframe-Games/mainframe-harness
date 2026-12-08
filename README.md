@@ -113,7 +113,7 @@ Tests/MainframeHarness.Core.Tests
 just build      # 0 warnings (warnings are errors)
 just test       # core unit tests
 just shot out.png --view git     # a screenshot without a person (also: --tab docs|flow, --doc <path>)
-just screenshots                 # regenerate the images in this README
+just screenshots                 # regenerate the images in this README (just screenshot-session: the first one)
 ```
 
 ## Status

@@ -28,13 +28,20 @@ dev *args:
 shot out *args:
     dotnet run --project {{app}} -- --screenshot {{out}} --frames 180 {{args}}
 
+# Projects the README shots list: public repositories only
+public := "mainframe-engine,mainframe-editor,mainframe-engine-showcase,mainframe-harness,workflow"
+
 # The README screenshots in docs/images (needs a display; project defaults to the engine checkout next to this one)
 screenshots project=(justfile_directory() / "../mainframe-engine"):
     dotnet build {{solution}}
-    dotnet run --project {{app}} --no-build -- --project {{project}} --frames 180 --screenshot {{images}}/main.png
-    dotnet run --project {{app}} --no-build -- --project {{project}} --frames 180 --screenshot {{images}}/git-view.png --view git
-    dotnet run --project {{app}} --no-build -- --project {{project}} --frames 180 --screenshot {{images}}/docs-workflow.png --tab flow --doc docs/design/game-ui.md
-    dotnet run --project {{app}} --no-build -- --project {{project}} --frames 180 --screenshot {{images}}/docs-tab.png --tab docs
+    dotnet run --project {{app}} --no-build -- --show-projects {{public}} --project {{project}} --frames 180 --screenshot {{images}}/git-view.png --view git
+    dotnet run --project {{app}} --no-build -- --show-projects {{public}} --project {{project}} --frames 180 --screenshot {{images}}/docs-workflow.png --tab flow --doc docs/design/game-ui.md
+    dotnet run --project {{app}} --no-build -- --show-projects {{public}} --project {{project}} --frames 180 --screenshot {{images}}/docs-tab.png --tab docs --doc docs/design/navigation.md
+
+# The README's session shot: a real Claude Code turn (haiku, read-only prompt) in this repository
+screenshot-session:
+    dotnet build {{solution}}
+    dotnet run --project {{app}} --no-build -- --show-projects {{public}} --project {{justfile_directory()}} --model haiku --frames 2700 --screenshot {{images}}/session.png --send "Use TodoWrite to plan three steps, then: read the justfile, read README.md, and tell me in a short paragraph what this app is for and which recipe runs it."
 
 # Format check, as a reviewer would run it
 format-check:
