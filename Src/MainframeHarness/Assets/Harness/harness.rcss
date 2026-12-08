@@ -24,6 +24,7 @@ div, p, h1, h2, h3, h4, pre, ul, ol, li { display: block; }
 .label { font-size: 11dp; font-weight: bold; color: #9aa1b0; letter-spacing: 1dp; padding: 6dp 0dp 4dp 0dp; }
 
 img.ic { width: 16dp; height: 16dp; image-color: #c9cedb; flex: 0 0 auto; }
+img.app-logo { width: 22dp; height: 22dp; flex: 0 0 auto; }
 img.ic-sm { width: 13dp; height: 13dp; }
 .c-blue { color: #38bdf8; } img.c-blue { image-color: #38bdf8; }
 .c-amber { color: #f59e0b; } img.c-amber { image-color: #f59e0b; }

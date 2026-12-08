@@ -6,7 +6,7 @@
 <body>
   <!-- Every clickable element carries data-action (and data-arg): HarnessUi routes clicks from one listener. -->
   <div id="topbar" class="row">
-    <img class="ic c-blue" src="icons/logo.svg"/>
+    <img class="app-logo" src="icons/app.svg"/>
     <div class="brand">Mainframe Harness</div>
     <input id="jump" class="text" type="text" placeholder="Jump to project, doc or just recipe (Cmd+K)"/>
     <div class="spacer"></div>
