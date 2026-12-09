@@ -10,8 +10,9 @@ namespace MainframeHarness.Core.Claude;
 public static class SelectableRml
 {
     /// <summary>
-    /// Wraps each word of <paramref name="rml"/> in a span numbered from <paramref name="words"/>'s length, leaving
-    /// tags and spacing as they are, and appends each word's plain text (for the clipboard) to <paramref name="words"/>.
+    /// Wraps each word of <paramref name="rml"/>, with the spacing that follows it, in a span numbered from
+    /// <paramref name="words"/>'s length, and appends its plain text to <paramref name="words"/>: those laid end to
+    /// end are the text a selection copies.
     /// </summary>
     public static string Wrap(string rml, List<string> words)
     {
@@ -58,13 +59,12 @@ public static class SelectableRml
                 continue;
             }
 
-            var word = text[start..i];
-            var spacing = i;
             while (i < text.Length && char.IsWhiteSpace(text[i]))
                 i++;
-            // The spacing goes inside the span: RmlUi drops whitespace standing alone between two elements.
-            sb.Append("<span class=\"w\" data-w=\"").Append(words.Count).Append("\">")
-              .Append(word).Append(text[spacing..i]).Append("</span>");
+            // The spacing goes inside the span: RmlUi drops whitespace standing alone between two elements, and
+            // keeping it there makes the words laid end to end the text a selection copies.
+            var word = text[start..i];
+            sb.Append("<span class=\"w\" data-w=\"").Append(words.Count).Append("\">").Append(word).Append("</span>");
             words.Add(Unescape(word));
         }
     }

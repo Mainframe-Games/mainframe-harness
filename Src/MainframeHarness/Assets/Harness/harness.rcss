@@ -133,8 +133,9 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 /* break-word: a path or URL with no spaces would otherwise run past the bubble. */
 .msg-user { margin-left: 25%; background-color: #262931; border-radius: 10dp; padding: 10dp 14dp; margin-bottom: 14dp; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
 .msg-assistant { margin-bottom: 12dp; line-height: 1.5; word-break: break-word; }
-/* One span per word, so a drag can highlight a range of them (SelectableRml). */
-.w.sel { background-color: #1d4ed8; color: #ffffff; }
+/* One span per word, and one per letter in the words a selection ends in (SelectableRml, HarnessUi.Selection). */
+.w, .c { cursor: text; }
+.w.sel, .c.sel { background-color: #1d4ed8; color: #ffffff; }
 .msg-thinking { margin-bottom: 10dp; color: #6b7280; font-style: italic; }
 .tools { background-color: #121418; border: 1dp #2c3039; border-radius: 8dp; padding: 8dp 12dp; margin-bottom: 12dp; font-family: "JetBrains Mono"; font-size: 12dp; }
 .tool { padding: 2dp 0dp; color: #c9cedb; cursor: pointer; }

@@ -11,8 +11,8 @@ No mode to enter first.
 
 ## Not in scope
 
-- Character-level selection. RmlUi has no document-wide text selection and the `mfrmlui` shim exposes no glyph
-  hit-test, so the selection snaps to whole words. Going finer is an engine PR (`ElementText` selection), not this.
+- ~~Character-level selection~~ — done after all, without the engine: only the two words a selection ends in are
+  split into one span per letter, so a single letter can be highlighted without an element per letter everywhere.
 - Selecting across the tool rows, plan rows and buttons: message text only, so a drag never fights a click.
 - The Docs view, the Git view and the side panels.
 - Keeping a selection alive while a turn streams: new output rebuilds the transcript and drops it.
@@ -33,7 +33,8 @@ No mode to enter first.
 
 ## Done when
 
-- A drag across a reply in the messages view shows the words highlighted, with no mode entered first.
+- A drag across a reply in the messages view shows the text highlighted, with no mode entered first.
+- The pointer is an I-beam over transcript text.
 - Cmd+C with that highlight puts exactly those words on the clipboard.
 - Clicking a tool row, a button or a session tab still does what it did.
 - `just build` (0 warnings), `just test`, `just docs-build`, `just workflow-check` pass.

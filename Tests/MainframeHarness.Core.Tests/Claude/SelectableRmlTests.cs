@@ -12,7 +12,8 @@ public class SelectableRmlTests
 
         // The space rides inside the first span: RmlUi drops whitespace standing alone between two elements.
         Assert.Equal("<span class=\"w\" data-w=\"0\">two </span><span class=\"w\" data-w=\"1\">words</span>", rml);
-        Assert.Equal(["two", "words"], words);
+        Assert.Equal(["two ", "words"], words);
+        Assert.Equal("two words", string.Concat(words));
     }
 
     [Fact]
@@ -24,7 +25,7 @@ public class SelectableRmlTests
         Assert.StartsWith("<p class=\"md-p\">", rml, StringComparison.Ordinal);
         Assert.Contains("<b><span class=\"w\" data-w=\"1\">bold</span></b>", rml, StringComparison.Ordinal);
         Assert.Contains("</b>\n<span", rml, StringComparison.Ordinal);
-        Assert.Equal(["a", "bold", "line"], words);
+        Assert.Equal(["a ", "bold", "line"], words);
     }
 
     [Fact]
@@ -44,7 +45,7 @@ public class SelectableRmlTests
         List<string> words = [];
         SelectableRml.Wrap("a&amp;b &lt;tag&gt; &#123;x&#125; plain", words);
 
-        Assert.Equal(["a&b", "<tag>", "{x}", "plain"], words);
+        Assert.Equal(["a&b ", "<tag> ", "{x} ", "plain"], words);
     }
 
     [Theory]
@@ -63,6 +64,6 @@ public class SelectableRmlTests
     {
         List<string> words = [];
         Assert.EndsWith("<b", SelectableRml.Wrap("text <b", words), StringComparison.Ordinal);
-        Assert.Equal(["text"], words);
+        Assert.Equal(["text "], words);
     }
 }
