@@ -147,6 +147,67 @@ internal sealed partial class HarnessUi
         sb.Append("</div>");
     }
 
+    // One extracted blob per revision+path. Both grow with the session; the files are small and live in the temp dir.
+    private readonly Dictionary<string, string> _blobs = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _blobsLoading = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A real file for one revision of a path ("HEAD:a.png", ":a.png" for the index), extracted in the background.
+    /// Null while it is still coming, and after a failure. Git applies its filters, so an LFS pointer arrives as the
+    /// image it stands for.
+    /// </summary>
+    private string? BlobPath(ProjectState p, string revPath)
+    {
+        var key = p.Info.Path + "\n" + revPath;
+        if (_blobs.TryGetValue(key, out var cached))
+            return cached.Length == 0 ? null : cached;
+        if (!_blobsLoading.Add(key))
+            return null;
+        var dir = Path.Combine(Path.GetTempPath(), "mainframe-harness-blobs");
+        var name = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..16]
+            + Path.GetExtension(revPath);
+        var outPath = Path.Combine(dir, name);
+        try
+        {
+            Directory.CreateDirectory(dir);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _blobs[key] = "";
+            return null;
+        }
+
+        _ui.Run(() => p.Git.SaveBlobAsync(revPath, outPath), ok =>
+        {
+            _blobsLoading.Remove(key);
+            _blobs[key] = ok ? outPath : "";
+            RenderChanges();
+        });
+        return null;
+    }
+
+    /// <summary>Two pictures side by side instead of a diff no one can read: binary images, and LFS pointer text.</summary>
+    private static void AppendImageDiff(StringBuilder sb, string? before, string? after, char status)
+    {
+        sb.Append("<div class=\"imgdiff row\">");
+        AppendImageSide(sb, "BEFORE", before, status == 'A' ? "new file" : null);
+        AppendImageSide(sb, "AFTER", after, status == 'D' ? "deleted" : null);
+        sb.Append("</div>");
+    }
+
+    private static void AppendImageSide(StringBuilder sb, string label, string? path, string? absent)
+    {
+        sb.Append($"<div class=\"imgside\"><div class=\"label\">{label}</div>");
+        if (absent is not null)
+            sb.Append($"<div class=\"dim\">{absent}</div>");
+        else if (path is null)
+            sb.Append("<div class=\"dim\">Loading…</div>");
+        else
+            // RmlUi loads an absolute path through the same file interface as the document's own images, SVG included.
+            sb.Append($"<img class=\"imgblob{(Path.GetExtension(path) == ".svg" ? " svg" : "")}\" src=\"{Markup.E(path)}\"/>");
+        sb.Append("</div>");
+    }
+
     private static void AppendDiff(StringBuilder sb, FileDiff? diff, bool staged, int maxLines, bool hunkButtons)
     {
         sb.Append("<div class=\"diff\">");

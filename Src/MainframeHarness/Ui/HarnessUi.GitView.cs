@@ -380,7 +380,15 @@ internal sealed partial class HarnessUi
         SetRml("cd-left", left.ToString());
         var right = new StringBuilder();
         if (_gvFile >= 0 && _gvFile < d.Files.Count)
-            AppendDiff(right, d.Files[_gvFile], staged: false, maxLines: 600, hunkButtons: false);
+        {
+            var file = d.Files[_gvFile];
+            if (_current is { } p && IsImage(file.Path))
+                AppendImageDiff(right, file.Status == 'A' ? null : BlobPath(p, $"{c.Sha}^:{file.OldPath ?? file.Path}"),
+                    file.Status == 'D' ? null : BlobPath(p, $"{c.Sha}:{file.Path}"), file.Status);
+            else
+                AppendDiff(right, file, staged: false, maxLines: 600, hunkButtons: false);
+        }
+
         SetRml("cd-right", right.ToString());
     }
 
@@ -442,8 +450,17 @@ internal sealed partial class HarnessUi
         SetRml("cd-left", left.ToString());
 
         var right = new StringBuilder();
-        if (_selectedChange is { } sel)
-            AppendDiff(right, _selectedDiff, sel.Staged, maxLines: 600, hunkButtons: true);
+        if (_selectedChange is { } sel && _current is { } p && IsImage(sel.Path))
+        {
+            // Unstaged compares the index with the file on disk; staged compares HEAD with the index.
+            var working = Path.Combine(p.Info.Path, sel.Path);
+            var before = BlobPath(p, (sel.Staged ? "HEAD:" : ":") + sel.Path);
+            var after = sel.Staged ? BlobPath(p, ":" + sel.Path) : File.Exists(working) ? working : null;
+            var entry = s.Entries.FirstOrDefault(e => e.Path == sel.Path);
+            AppendImageDiff(right, before, after, entry?.IsUntracked == true ? 'A' : (sel.Staged ? entry?.Index : entry?.WorkTree) ?? 'M');
+        }
+        else if (_selectedChange is { } pick)
+            AppendDiff(right, _selectedDiff, pick.Staged, maxLines: 600, hunkButtons: true);
         else
             right.Append("<div class=\"dim\">Pick a file to see its diff.</div>");
         SetRml("cd-right", right.ToString());

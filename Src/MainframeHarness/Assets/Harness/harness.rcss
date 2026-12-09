@@ -248,6 +248,11 @@ table.md-table thead td { font-weight: bold; }
 .ctx-fill { height: 4dp; background-color: #38bdf8; border-radius: 2dp; }
 .ctx-fill.warn { background-color: #f59e0b; }
 .ctx-fill.hot { background-color: #ef4444; }
+.imgdiff { align-items: flex-start; }
+.imgside { flex: 1 1 0dp; padding: 6dp 10dp; }
+.imgblob { max-width: 100%; margin-top: 6dp; }
+/* Vectors lose nothing when scaled, and an icon at its natural size is too small to compare. */
+.imgblob.svg { width: 100%; max-width: 256dp; }
 #commit-box { flex: 0 0 auto; padding: 8dp 12dp; border-top: 1dp #2c3039; background-color: #1b1d23; }
 #commit-detail { height: 290dp; flex: 0 0 auto; border-top: 1dp #2c3039; background-color: #1b1d23; display: flex; flex-direction: row; }
 #cd-left { flex: 0 0 40%; width: 40%; padding: 12dp 14dp; overflow-y: auto; border-right: 1dp #2c3039; }
