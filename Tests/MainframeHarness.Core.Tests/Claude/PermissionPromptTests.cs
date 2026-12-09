@@ -64,6 +64,18 @@ public class PermissionPromptTests
     }
 
     [Fact]
+    public void ADenyAnsweredHereDoesNotAskAgainAtTheEnd()
+    {
+        // Real CLI 2.1.267: a call denied through the prompt is also listed in the result's permission_denials.
+        var s = Feed(Fixtures.PermissionRequest);
+        s.AnswerPermission("9a445e2d-4d07-4cdc-82e9-1cd95f0ae4b9", allow: false);
+        s.HandleLine("""{"type":"result","subtype":"success","is_error":false,"num_turns":2,"duration_ms":10,"session_id":"s1","total_cost_usd":0.01,"permission_denials":[{"tool_name":"Write","tool_use_id":"toolu_017CJpdFdGNHs9bD4GmqY2U6","tool_input":{}}]}""");
+        s.DrainChanges();
+        Assert.Empty(s.PendingPermissionTools);
+        Assert.Equal(SessionState.Idle, s.State);
+    }
+
+    [Fact]
     public void ResponseLines()
     {
         var r = Assert.IsType<PermissionRequestEvent>(StreamJsonParser.Parse(Fixtures.PermissionRequest));
