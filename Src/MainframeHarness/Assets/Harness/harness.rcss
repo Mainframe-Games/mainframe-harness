@@ -248,6 +248,7 @@ table.md-table thead td { font-weight: bold; }
 .ctx-fill { height: 4dp; background-color: #38bdf8; border-radius: 2dp; }
 .ctx-fill.warn { background-color: #f59e0b; }
 .ctx-fill.hot { background-color: #ef4444; }
+#answer-bar { flex: 0 0 auto; flex-wrap: wrap; align-items: center; padding: 6dp 24dp; border-top: 1dp #2c3039; background-color: #1b1d23; }
 .imgdiff { align-items: flex-start; }
 .imgside { flex: 1 1 0dp; padding: 6dp 10dp; }
 .imgblob { max-width: 100%; margin-top: 6dp; }
@@ -302,7 +303,7 @@ table.md-table thead td { font-weight: bold; }
 #term-capture { position: absolute; left: 0dp; bottom: 0dp; width: 1dp; height: 1dp; opacity: 0; }
 
 /* Last, and id-qualified: RmlUi has no !important, and id rules that set display would beat a bare class. */
-.hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #composer-files.hidden, #composer-queue.hidden, #side-term.hidden, #model-menu.hidden, #workspace-menu.hidden, #settings-backdrop.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #side-docs.hidden, #side-flow.hidden, #side-session.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden { display: none; }
+.hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #composer-files.hidden, #composer-queue.hidden, #side-term.hidden, #model-menu.hidden, #workspace-menu.hidden, #settings-backdrop.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #answer-bar.hidden, #side-docs.hidden, #side-flow.hidden, #side-session.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden { display: none; }
 .proj .pname { margin-right: 14dp; }
 .proj .dot { position: absolute; right: 10dp; top: 12dp; margin-left: 0dp; }
 .empty-title { display: block; padding: 40dp 0dp 16dp 0dp; text-align: center; color: #9aa1b0; font-size: 14dp; }

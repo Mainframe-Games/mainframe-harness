@@ -80,6 +80,12 @@ internal sealed partial class HarnessUi
             }
         });
         on("dismiss-permission", _ => SetHidden("permission-bar", true));
+        on("answer", arg =>
+        {
+            if (arg is null) return;
+            if (GetElementById("composer-input") is { } input) input.Value = arg;
+            SendComposer();
+        });
         on("unqueue", arg =>
         {
             if (_current?.Active is { } s && int.TryParse(arg, out var i))
@@ -303,6 +309,23 @@ internal sealed partial class HarnessUi
     }
 
     /// <summary>The attached files above the composer: images as thumbnails, anything else as a named chip.</summary>
+    /// <summary>
+    /// Buttons for the answers the last message offers, so a question can be clicked rather than typed. The -p CLI has
+    /// no tool for asking one, so the options are read out of the message itself (see <see cref="AnswerOptions"/>).
+    /// </summary>
+    private void RenderAnswers(ClaudeSession? session)
+    {
+        var last = session is { State: SessionState.Idle } s ? s.Items.LastOrDefault(i => i.Kind != TranscriptKind.Result) : null;
+        var options = last is { Kind: TranscriptKind.Assistant } ? AnswerOptions.From(last.Text) : [];
+        SetHidden("answer-bar", options.Count == 0);
+        if (options.Count == 0)
+            return;
+        var sb = new StringBuilder($"<div class=\"dim small\" style=\"margin-right: 4dp;\">Answer:</div>");
+        foreach (var option in options)
+            sb.Append($"<div class=\"btn\" title=\"{Markup.E(option)}\" {Markup.Act("answer", option)}>{Markup.E(Markup.Trim(option, 42))}</div>");
+        SetRml("answer-bar", sb.ToString());
+    }
+
     /// <summary>Messages typed mid-turn, waiting above the composer until the turn ends.</summary>
     private void RenderQueued(ClaudeSession? session)
     {
@@ -444,6 +467,7 @@ internal sealed partial class HarnessUi
                 $"<div class=\"btn primary\" {Markup.Act("allow-tools")}>{Markup.Icon("check")}Allow and continue</div>");
         }
 
+        RenderAnswers(active);
         var working = active?.State == SessionState.Working;
         SetRml("send", Markup.Icon(working ? "stop" : "send"));
         GetElementById("send")?.SetClass("danger", working);

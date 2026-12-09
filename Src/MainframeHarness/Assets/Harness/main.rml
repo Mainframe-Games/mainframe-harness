@@ -51,6 +51,7 @@
 
       <div id="transcript-wrap"><div id="transcript"></div></div>
       <div id="permission-bar" class="row hidden"></div>
+      <div id="answer-bar" class="row hidden"></div>
 
       <div id="composer-wrap">
         <div id="composer" class="col">
