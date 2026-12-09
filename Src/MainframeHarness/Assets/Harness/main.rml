@@ -70,6 +70,7 @@
               <option value="bypassPermissions">bypass permissions</option>
             </select>
             <div id="model-btn" class="btn" data-action="pick-model" title="Model (Shift+Cmd+M, or type /model)"></div>
+            <div id="worktree-opt" class="hidden"></div>
             <div id="session-info" class="dim small"></div>
             <div class="spacer"></div>
             <div id="dictation-state"></div>

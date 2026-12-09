@@ -3,6 +3,7 @@ using MainframeEngine;
 using MainframeEngine.UI.Rml;
 using MainframeHarness.Core.Claude;
 using MainframeHarness.Core.Docs;
+using MainframeHarness.Core.Git;
 using MainframeHarness.Core.Process;
 using MainframeHarness.Platform;
 
@@ -26,6 +27,12 @@ internal sealed partial class HarnessUi
     private int _renderedSecond = -1;
     private bool _pushToTalk;
 
+    /// <summary>Empty sessions that start in a worktree of their own at the first send (the composer's Worktree box).</summary>
+    private readonly HashSet<ClaudeSession> _worktreeWanted = [];
+
+    /// <summary>Sessions whose worktree is being created; their first message waits for it.</summary>
+    private readonly HashSet<ClaudeSession> _worktreeCreating = [];
+
     private void RegisterSessionActions(Action<string, Action<string?>> on)
     {
         on("session-select", arg =>
@@ -44,6 +51,8 @@ internal sealed partial class HarnessUi
             s.Dispose();
             p.Sessions.RemoveAt(i);
             _sessionsWithSavedId.Remove(s);
+            _worktreeWanted.Remove(s);
+            RemoveSessionWorktree(p, s.Options.WorkingDirectory);
             if (p.ActiveSession >= p.Sessions.Count) p.ActiveSession = p.Sessions.Count - 1;
             SaveSettings();
             RenderSessions(force: true);
@@ -58,15 +67,24 @@ internal sealed partial class HarnessUi
             if (_current is not { } p || arg is null) return;
             var stored = p.StoredSessions.FirstOrDefault(s => s.Id == arg);
             // Resume into the empty tab when there is one, else a new tab.
-            if (p.Active is { } a && a.Items.Count == 0 && a.SessionId is null)
+            if (p.Active is { } a && a.Items.Count == 0 && a.SessionId is null && !_worktreeCreating.Contains(a))
             {
                 a.Dispose();
                 p.Sessions.RemoveAt(p.ActiveSession);
+                _worktreeWanted.Remove(a);
             }
 
             var session = NewSession(p.Info.Path, arg);
             if (stored is not null)
                 LoadSessionHistory(session, stored.Path);
+        });
+        on("worktree-toggle", _ =>
+        {
+            if (_current is not { } p) return;
+            var s = p.Active ?? NewSession(p.Info.Path, null);
+            if (!CanPickWorktree(p, s)) return;
+            if (!_worktreeWanted.Remove(s)) _worktreeWanted.Add(s);
+            RenderSessions(force: true);
         });
         on("send", _ =>
         {
@@ -165,8 +183,12 @@ internal sealed partial class HarnessUi
     private ClaudeSession NewSession(string cwd, string? resumeId)
     {
         var p = _current!;
+        // With another session already working in the main checkout, a new one gets a worktree unless unticked.
+        var isolate = resumeId is null && PathEquals(cwd, p.Info.Path) && p.IsGit
+            && p.Sessions.Any(s => PathEquals(s.Options.WorkingDirectory, p.Info.Path));
         var session = new ClaudeSession(OptionsFor(cwd, resumeId));
         p.Sessions.Add(session);
+        if (isolate) _worktreeWanted.Add(session);
         p.ActiveSession = p.Sessions.Count - 1;
         CloseDoc();
         RenderSessions(force: true);
@@ -526,10 +548,18 @@ internal sealed partial class HarnessUi
         }
 
         var session = p.Active ?? NewSession(p.Info.Path, null);
-        var queuing = session.InTurn;
-        session.Send(WithAttachments(text, p));
-        if (queuing)
-            SetStatus("Queued: it sends when this turn ends.");
+        if (_worktreeCreating.Contains(session)) return;
+        var message = WithAttachments(text, p);
+        if (_worktreeWanted.Remove(session))
+            SendInNewWorktree(p, session, message);
+        else
+        {
+            var queuing = session.InTurn;
+            session.Send(message);
+            if (queuing)
+                SetStatus("Queued: it sends when this turn ends.");
+        }
+
         p.Attachments.Clear();
         _slash = [];
         _slashPick = 0;
@@ -539,6 +569,80 @@ internal sealed partial class HarnessUi
         CloseDoc();
         RenderSessions(force: true);
         RenderProjects();
+    }
+
+    /// <summary>
+    /// The first message of a session whose Worktree box is ticked: creates <c>.claude/worktrees/&lt;name&gt;</c> on
+    /// <c>claude/&lt;name&gt;</c>, then starts Claude Code there. When git fails the message goes back to the composer and
+    /// nothing starts.
+    /// </summary>
+    private void SendInNewWorktree(ProjectState p, ClaudeSession session, string message)
+    {
+        _worktreeCreating.Add(session);
+        SetStatus("Creating a worktree...");
+        _ui.Run(() => SessionWorktrees.CreateAsync(p.Info.Path, Random.Shared), result =>
+        {
+            _worktreeCreating.Remove(session);
+            if (!p.Sessions.Contains(session))
+            {
+                // Closed while git worked: the new worktree holds nothing yet.
+                if (result.Path is { } orphan) RemoveSessionWorktree(p, orphan);
+                return;
+            }
+
+            if (result.Path is not { } path)
+            {
+                _worktreeWanted.Add(session);
+                SetStatus("Could not create a worktree: " + result.Error, error: true);
+                if (p == _current && p.Active == session && GetElementById("composer-input") is { } input)
+                    input.Value = input.Value is { Length: > 0 } typed ? message + "\n" + typed : message;
+                RenderSessions(force: true);
+                return;
+            }
+
+            session.UpdateOptions(session.Options with { WorkingDirectory = path });
+            session.Send(message);
+            SetStatus($"Working in {SessionWorktrees.BranchFor(Path.GetFileName(path))}.");
+            SaveSettings();
+            RenderSessions(force: true);
+            RenderProjects();
+        });
+        RenderSessions(force: true);
+    }
+
+    /// <summary>
+    /// After a session in a worktree of its own closes, removes the worktree and its branch when that loses nothing and
+    /// no other tab works there; otherwise says why it stays.
+    /// </summary>
+    private void RemoveSessionWorktree(ProjectState p, string cwd)
+    {
+        if (!SessionWorktrees.IsSessionWorktree(p.Info.Path, cwd)
+            || _projects.Any(o => o.Sessions.Any(s => PathEquals(s.Options.WorkingDirectory, cwd))))
+            return;
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(cwd));
+        _ui.Run(() => SessionWorktrees.RemoveIfEmptyAsync(p.Info.Path, cwd), kept =>
+        {
+            SetStatus(kept is null ? $"Removed worktree {name}: nothing in it to keep." : $"Kept worktree {name}: {kept}.");
+            p.StatusTime = default;
+            RenderProjects();
+        });
+    }
+
+    /// <summary>An empty session in the main checkout of a Git project can still choose to start in a worktree.</summary>
+    private bool CanPickWorktree(ProjectState p, ClaudeSession s) =>
+        s.Items.Count == 0 && s.SessionId is null && !_worktreeCreating.Contains(s)
+        && PathEquals(s.Options.WorkingDirectory, p.Info.Path) && p.IsGit;
+
+    /// <summary>The composer's Worktree box while the session can still choose.</summary>
+    private void RenderWorktreeOption(ProjectState? p, ClaudeSession? active)
+    {
+        var show = p is not null && (active is null ? p.IsGit : CanPickWorktree(p, active) || _worktreeCreating.Contains(active));
+        SetHidden("worktree-opt", !show);
+        if (!show) return;
+        var on = active is not null && (_worktreeWanted.Contains(active) || _worktreeCreating.Contains(active));
+        SetRml("worktree-opt",
+            $"<div class=\"wt-opt row\" title=\"Work in a git worktree of its own (.claude/worktrees, branch claude/...), made at the first message\" {Markup.Act("worktree-toggle")}>" +
+            $"<div class=\"cbox{(on ? " on" : "")}\">{(on ? Markup.Icon("check", "ic-sm") : "")}</div><div>Worktree</div></div>");
     }
 
     /// <summary>The attached files go to Claude as absolute paths on their own lines; it reads them from there.</summary>
@@ -647,10 +751,14 @@ internal sealed partial class HarnessUi
             info.Append(active.Model ?? "default model");
             if (active.TotalCostUsd > 0) info.Append(FormattableString.Invariant($" · ${active.TotalCostUsd:0.00}"));
             if (p is not null && !PathEquals(active.Options.WorkingDirectory, p.Info.Path))
-                info.Append(" · ").Append(Path.GetFileName(active.Options.WorkingDirectory));
+            {
+                var folder = Path.GetFileName(active.Options.WorkingDirectory);
+                info.Append(" · ").Append(SessionWorktrees.IsSessionWorktree(p.Info.Path, active.Options.WorkingDirectory) ? SessionWorktrees.BranchFor(folder) : folder);
+            }
         }
 
         SetText("session-info", info.ToString());
+        RenderWorktreeOption(p, active);
         RenderModel();
     }
 

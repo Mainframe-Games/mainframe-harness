@@ -35,7 +35,8 @@ internal sealed partial class HarnessUi
         ScanProjects();
         var wanted = _options.Project is { } p ? Path.GetFullPath(p) : _settings.LastProject;
         SelectProject(_projects.FirstOrDefault(x => PathEquals(x.Info.Path, wanted))?.Info.Path ?? _projects.FirstOrDefault()?.Info.Path);
-        if (_options.Project is { } extra && _current is null && Directory.Exists(extra))
+        // A folder outside the roots opens too (a test repository for a check run).
+        if (_options.Project is { } extra && (_current is null || !PathEquals(_current.Info.Path, Path.GetFullPath(extra))) && Directory.Exists(extra))
         {
             _projects.Add(new ProjectState(new ProjectInfo(Path.GetFileName(extra.TrimEnd('/')), Path.GetFullPath(extra), false, false)));
             SelectProject(Path.GetFullPath(extra));

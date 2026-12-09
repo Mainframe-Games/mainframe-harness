@@ -57,6 +57,11 @@ PR and a Finder window. The harness puts all of that behind one project list:
   (`--allow-dangerously-skip-permissions`: offered, never the starting mode); turn it off in Settings. When a tool
   needs approval, the turn pauses on a bar above the composer: **Allow**, **Deny**, or **Always** (the CLI's own
   suggestion, such as accepting edits for the session). A tool denied outright still gets **Allow and continue**.
+- **Worktree** box, as in Claude Desktop: a new session can work in a Git worktree of its own,
+  `.claude/worktrees/<name>` on branch `claude/<name>`, made from HEAD at the first message. The box is ticked by
+  itself when another session is already open in the repository, so parallel sessions do not edit the same checkout.
+  Closing the tab removes the worktree and its branch when they hold nothing; otherwise both stay and the status bar
+  says why.
 - Sessions are Claude Code's own: the empty tab lists the project's stored sessions (from the CLI's session store) to
   resume, and open tabs come back after a restart.
 - **Dictation:** hold ⌥Space (or click the mic) to record; Whisper transcribes on the device and the text lands in the

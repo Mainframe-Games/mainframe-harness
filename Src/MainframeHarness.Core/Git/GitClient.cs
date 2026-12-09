@@ -226,6 +226,23 @@ public sealed class GitClient(string repoPath, ProcessRunner? runner = null)
         return Do(args.ToArray());
     }
 
+    /// <summary>The repository's shared git folder (the main <c>.git</c>, also from a linked worktree); null when not a repository.</summary>
+    public async Task<string?> CommonDirAsync()
+    {
+        var r = await Run("rev-parse", "--path-format=absolute", "--git-common-dir").ConfigureAwait(false);
+        return r.Success ? r.StdOut.Trim() : null;
+    }
+
+    /// <summary>
+    /// How many commits of HEAD and <paramref name="branch"/> no other local branch or remote-tracking branch holds: the
+    /// work deleting <paramref name="branch"/> would lose. Null when git cannot tell (no such branch).
+    /// </summary>
+    public async Task<int?> CommitsOnlyOnAsync(string branch)
+    {
+        var r = await Run("rev-list", "--count", "HEAD", "refs/heads/" + branch, "--not", "--exclude=" + branch, "--branches", "--remotes").ConfigureAwait(false);
+        return r.Success && int.TryParse(r.StdOut.Trim(), out var n) ? n : null;
+    }
+
     public Task<GitResult> RemoveWorktreeAsync(string path, bool force) =>
         force ? Do("worktree", "remove", "--force", path) : Do("worktree", "remove", path);
 
