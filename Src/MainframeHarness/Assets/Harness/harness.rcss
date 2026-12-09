@@ -14,7 +14,7 @@ body {
 /* RmlUi has no user-agent stylesheet: every element is inline unless a rule says otherwise. */
 div, p, h1, h2, h3, h4, pre, ul, ol, li { display: block; }
 * { box-sizing: border-box; }
-.mono { font-family: "Roboto Mono"; }
+.mono { font-family: "JetBrains Mono"; }
 .dim { color: #9aa1b0; }
 .small { font-size: 11dp; }
 .spacer { flex: 1 1 auto; }
@@ -54,7 +54,7 @@ img.ic-sm { width: 13dp; height: 13dp; }
 .btn.disabled img.ic { image-color: #6b7280; }
 .chip { padding: 2dp 9dp; border-radius: 10dp; background-color: #262931; font-size: 11dp; color: #9aa1b0; margin-right: 6dp; }
 .pill { padding: 2dp 10dp; border-radius: 10dp; background-color: #262931; font-size: 11dp; }
-.tag { font-family: "Roboto Mono"; font-size: 10dp; padding: 1dp 6dp; border-radius: 4dp; margin-right: 6dp; white-space: nowrap; }
+.tag { font-family: "JetBrains Mono"; font-size: 10dp; padding: 1dp 6dp; border-radius: 4dp; margin-right: 6dp; white-space: nowrap; }
 
 input.text, textarea {
     background-color: #121418; border: 1dp #2c3039; border-radius: 6dp; color: #e6e8ee;
@@ -106,7 +106,7 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 .proj { display: block; position: relative; padding: 7dp 10dp; border-radius: 6dp; cursor: pointer; margin-bottom: 2dp; }
 .proj:hover { background-color: #262931; }
 .proj.sel { background-color: #1d4ed8; }
-.proj .meta { font-family: "Roboto Mono"; font-size: 11dp; color: #9aa1b0; }
+.proj .meta { font-family: "JetBrains Mono"; font-size: 11dp; color: #9aa1b0; }
 .proj.sel .meta { color: #dbeafe; }
 .dot { width: 7dp; height: 7dp; border-radius: 4dp; background-color: #4b5263; flex: 0 0 auto; margin-left: 6dp; }
 .dot.changed { background-color: #38bdf8; }
@@ -117,7 +117,7 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 /* Project header */
 #project-header { padding: 10dp 16dp; border-bottom: 1dp #2c3039; flex: 0 0 auto; }
 #project-name { font-size: 16dp; font-weight: bold; }
-#project-branch { margin-left: 12dp; color: #f59e0b; font-family: "Roboto Mono"; }
+#project-branch { margin-left: 12dp; color: #f59e0b; font-family: "JetBrains Mono"; }
 #just-select { width: 150dp; margin-left: 6dp; margin-right: 0dp; height: 30dp; }
 
 /* Sessions */
@@ -129,11 +129,12 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 .stab .close { margin-left: 8dp; }
 #transcript-wrap { flex: 1 1 auto; background-color: #1e2128; overflow-y: auto; padding: 16dp 24dp; }
 /* The copy view: a text box, because RmlUi only selects text inside one. */
-#transcript-text { flex: 1 1 auto; background-color: #1e2128; color: #d7dae0; border: 0dp; border-radius: 0dp; padding: 16dp 24dp; font-family: "Roboto Mono"; font-size: 12dp; overflow-y: auto; }
-.msg-user { margin-left: 25%; background-color: #262931; border-radius: 10dp; padding: 10dp 14dp; margin-bottom: 14dp; line-height: 1.45; white-space: pre-wrap; }
-.msg-assistant { margin-bottom: 12dp; line-height: 1.5; }
+#transcript-text { flex: 1 1 auto; background-color: #1e2128; color: #d7dae0; border: 0dp; border-radius: 0dp; padding: 16dp 24dp; font-family: "JetBrains Mono"; font-size: 12dp; overflow-y: auto; }
+/* break-word: a path or URL with no spaces would otherwise run past the bubble. */
+.msg-user { margin-left: 25%; background-color: #262931; border-radius: 10dp; padding: 10dp 14dp; margin-bottom: 14dp; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+.msg-assistant { margin-bottom: 12dp; line-height: 1.5; word-break: break-word; }
 .msg-thinking { margin-bottom: 10dp; color: #6b7280; font-style: italic; }
-.tools { background-color: #121418; border: 1dp #2c3039; border-radius: 8dp; padding: 8dp 12dp; margin-bottom: 12dp; font-family: "Roboto Mono"; font-size: 12dp; }
+.tools { background-color: #121418; border: 1dp #2c3039; border-radius: 8dp; padding: 8dp 12dp; margin-bottom: 12dp; font-family: "JetBrains Mono"; font-size: 12dp; }
 .tool { padding: 2dp 0dp; color: #c9cedb; cursor: pointer; }
 .tool .st { width: 16dp; }
 .tool-out { white-space: pre-wrap; color: #9aa1b0; font-size: 11dp; padding: 4dp 0dp 6dp 16dp; }
@@ -173,7 +174,7 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 /* Command output (just runner) */
 #output-panel { height: 200dp; flex: 0 0 auto; background-color: #121418; border-top: 1dp #2c3039; display: flex; flex-direction: column; }
 #output-head { padding: 6dp 12dp; border-bottom: 1dp #2c3039; }
-#output-body { flex: 1 1 auto; overflow-y: auto; padding: 6dp 12dp; font-family: "Roboto Mono"; font-size: 11dp; white-space: pre-wrap; color: #c9cedb; }
+#output-body { flex: 1 1 auto; overflow-y: auto; padding: 6dp 12dp; font-family: "JetBrains Mono"; font-size: 11dp; white-space: pre-wrap; color: #c9cedb; }
 
 /* Side panel */
 #side-tabs { border-bottom: 1dp #2c3039; flex: 0 0 auto; }
@@ -183,9 +184,9 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 .change { padding: 4dp 4dp; border-radius: 4dp; cursor: pointer; }
 .change:hover { background-color: #262931; }
 .change.sel { background-color: #1e3a8a; }
-.change .st { width: 14dp; font-family: "Roboto Mono"; font-size: 11dp; }
-.change .path { font-family: "Roboto Mono"; font-size: 12dp; }
-.diff { background-color: #121418; border: 1dp #2c3039; border-radius: 6dp; padding: 6dp 8dp; font-family: "Roboto Mono"; font-size: 11dp; margin: 6dp 0dp; }
+.change .st { width: 14dp; font-family: "JetBrains Mono"; font-size: 11dp; }
+.change .path { font-family: "JetBrains Mono"; font-size: 12dp; }
+.diff { background-color: #121418; border: 1dp #2c3039; border-radius: 6dp; padding: 6dp 8dp; font-family: "JetBrains Mono"; font-size: 11dp; margin: 6dp 0dp; }
 .hunk-head { color: #9aa1b0; padding: 2dp 0dp; }
 .hunk-head .btn { height: 20dp; font-size: 10dp; padding: 0dp 6dp; }
 .dl { white-space: pre; }
@@ -201,7 +202,7 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 .stage { flex: 1 1 0dp; text-align: center; padding: 6dp 0dp; border-radius: 4dp; font-size: 11dp; background-color: #262931; color: #9aa1b0; margin-right: 4dp; }
 .stage.past { background-color: #1e3a8a; color: #bfdbfe; }
 .stage.now { background-color: #1d4ed8; color: #ffffff; }
-.gate { padding: 3dp 4dp; border-radius: 4dp; font-family: "Roboto Mono"; font-size: 12dp; cursor: pointer; }
+.gate { padding: 3dp 4dp; border-radius: 4dp; font-family: "JetBrains Mono"; font-size: 12dp; cursor: pointer; }
 .gate:hover { background-color: #262931; }
 
 /* Doc viewer (markdown → RML) */
@@ -212,8 +213,8 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 .md-h3 { font-size: 16dp; font-weight: bold; margin: 14dp 0dp 6dp 0dp; }
 .md-h4 { font-size: 14dp; font-weight: bold; margin: 12dp 0dp 6dp 0dp; }
 .md-p, p { margin: 0dp 0dp 10dp 0dp; line-height: 1.5; }
-.md-code { font-family: "Roboto Mono"; font-size: 12dp; color: #38bdf8; }
-.md-pre { background-color: #121418; border: 1dp #2c3039; border-radius: 6dp; padding: 8dp 10dp; margin: 6dp 0dp 12dp 0dp; font-family: "Roboto Mono"; font-size: 12dp; }
+.md-code { font-family: "JetBrains Mono"; font-size: 12dp; color: #38bdf8; }
+.md-pre { background-color: #121418; border: 1dp #2c3039; border-radius: 6dp; padding: 8dp 10dp; margin: 6dp 0dp 12dp 0dp; font-family: "JetBrains Mono"; font-size: 12dp; }
 .md-line { white-space: pre; }
 .md-li { line-height: 1.5; margin-bottom: 3dp; }
 .md-depth-1 { margin-left: 18dp; } .md-depth-2 { margin-left: 36dp; } .md-depth-3 { margin-left: 54dp; }
@@ -245,7 +246,7 @@ table.md-table thead td { font-weight: bold; }
 .badge.needs { background-color: #78350f; color: #fde68a; }
 .badge.head { background-color: #1b1d23; color: #9aa1b0; }
 #graph-col { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; }
-#graph-head { padding: 6dp 12dp; border-bottom: 1dp #2c3039; font-family: "Roboto Mono"; font-size: 11dp; color: #9aa1b0; flex: 0 0 auto; }
+#graph-head { padding: 6dp 12dp; border-bottom: 1dp #2c3039; font-family: "JetBrains Mono"; font-size: 11dp; color: #9aa1b0; flex: 0 0 auto; }
 #graph { flex: 1 1 auto; overflow-y: auto; }
 .grow { height: 28dp; padding: 0dp 12dp; cursor: pointer; }
 .grow.odd { background-color: #1a1c22; }
@@ -259,7 +260,7 @@ table.md-table thead td { font-weight: bold; }
 .gdesc { flex: 1 1 auto; overflow: hidden; white-space: nowrap; }
 .gauthor { width: 110dp; flex: 0 0 auto; color: #c9cedb; font-size: 12dp; overflow: hidden; white-space: nowrap; }
 .gdate { width: 100dp; flex: 0 0 auto; color: #9aa1b0; font-size: 12dp; }
-.gsha { width: 70dp; flex: 0 0 auto; color: #9aa1b0; font-family: "Roboto Mono"; font-size: 11dp; }
+.gsha { width: 70dp; flex: 0 0 auto; color: #9aa1b0; font-family: "JetBrains Mono"; font-size: 11dp; }
 .ctx { height: 4dp; background-color: #2c3039; border-radius: 2dp; margin: 4dp 0dp 10dp 0dp; }
 .ctx-fill { height: 4dp; background-color: #38bdf8; border-radius: 2dp; }
 .ctx-fill.warn { background-color: #f59e0b; }
@@ -287,8 +288,8 @@ table.md-table thead td { font-weight: bold; }
 #commit-box { flex: 0 0 auto; padding: 8dp 12dp; border-top: 1dp #2c3039; background-color: #1b1d23; }
 #commit-detail { height: 290dp; flex: 0 0 auto; border-top: 1dp #2c3039; background-color: #1b1d23; display: flex; flex-direction: row; }
 #cd-left { flex: 0 0 40%; width: 40%; padding: 12dp 14dp; overflow-y: auto; border-right: 1dp #2c3039; }
-#cd-right { flex: 1 1 auto; padding: 10dp 12dp; overflow: auto; background-color: #121418; font-family: "Roboto Mono"; font-size: 11dp; }
-.kv { font-family: "Roboto Mono"; font-size: 11dp; padding: 1dp 0dp; }
+#cd-right { flex: 1 1 auto; padding: 10dp 12dp; overflow: auto; background-color: #121418; font-family: "JetBrains Mono"; font-size: 11dp; }
+.kv { font-family: "JetBrains Mono"; font-size: 11dp; padding: 1dp 0dp; }
 .kv .k { width: 70dp; color: #9aa1b0; }
 
 /* Dialog */
@@ -303,7 +304,7 @@ table.md-table thead td { font-weight: bold; }
 .md-th { font-weight: bold; }
 .md-li-text { }
 .md-frontmatter { color: #9aa1b0; }
-.rl { font-size: 10dp; padding: 1dp 6dp; border-radius: 4dp; margin-right: 5dp; font-family: "Roboto Mono"; }
+.rl { font-size: 10dp; padding: 1dp 6dp; border-radius: 4dp; margin-right: 5dp; font-family: "JetBrains Mono"; }
 .rl.head { background-color: #1d4ed8; color: #ffffff; }
 .rl.local { background-color: #14532d; color: #bbf7d0; }
 .rl.remote { background-color: #262931; color: #9aa1b0; }

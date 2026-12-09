@@ -21,6 +21,7 @@ internal sealed partial class HarnessUi : UiDocument
     private DateTime _statusTime;
     private string _sideTab = "session";
     private bool _gitViewOpen;
+    private static bool _codeFontLoaded;
 
     public HarnessUi(HarnessApp app, HarnessOptions options)
     {
@@ -29,6 +30,30 @@ internal sealed partial class HarnessUi : UiDocument
         Source = "Assets/Harness/main.rml";
         _ui.OnError = message => SetStatus(message, error: true);
         RegisterActions();
+    }
+
+    /// <summary>
+    /// JetBrains Mono as the RmlUi family "JetBrains Mono": the font of every code-like region (transcripts, diffs,
+    /// markdown code, SHAs). Runs before the document loads, like <see cref="LoadTerminalFont"/>.
+    /// </summary>
+    public static void LoadCodeFont()
+    {
+        if (_codeFontLoaded) return;
+        _codeFontLoaded = true;
+        var dir = Path.Combine(AppContext.BaseDirectory, "Assets", "Harness", "fonts");
+        foreach (var (file, weight) in new[] { ("JetBrainsMono-Regular.ttf", 400), ("JetBrainsMono-Bold.ttf", 700) })
+        {
+            var path = Path.Combine(dir, file);
+            if (!File.Exists(path)) continue;
+            try
+            {
+                RmlCore.LoadFontFace(PinnedFile(path), "JetBrains Mono", RmlFontStyle.Normal, weight);
+            }
+            catch (Exception e) when (e is IOException or RmlException)
+            {
+                // No JetBrains Mono: RmlUi falls back to the engine's Roboto Mono.
+            }
+        }
     }
 
     protected override void OnReady()
