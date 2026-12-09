@@ -2,6 +2,10 @@
 
 Instructions for any coding agent, or person, working here. `CLAUDE.md` only imports this file.
 
+Read `.agents/workflow.md` before starting work. This project follows the
+[Mainframe workflow](https://github.com/Mainframe-Games/workflow): its `mf-*` skills are installed once per machine,
+and `mf-start` begins every piece of work.
+
 A desktop app on [Mainframe Engine](https://github.com/Mainframe-Games/mainframe-engine): one window for every project
 (Claude Code sessions, Git, docs, `just`). Design: `docs/design/harness.md`. What it does: `README.md`.
 
