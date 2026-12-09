@@ -45,6 +45,73 @@ public class SessionTests
     }
 
     [Fact]
+    public void ResumeIsAcknowledgedWithAResultThatIsNotATurn()
+    {
+        // --resume makes the CLI emit an empty result before the real turn; taking it for the end of the turn stops
+        // the working indicator dead and lets a queued message go early.
+        var s = Feed(Fixtures.ResultResumeAck);
+        s.DrainChanges();
+        Assert.Empty(s.Items);
+        Assert.Equal(SessionState.Idle, s.State);
+    }
+
+    [Fact]
+    public void AFailedResumeSaysWhyInsteadOfDyingQuietly()
+    {
+        // The CLI reports this one in "errors", not "result": without it the turn just stops with a 0s line.
+        var s = Feed(Fixtures.ResultResumeFailed);
+        s.DrainChanges();
+        var error = s.Items.Single(i => i.Kind == TranscriptKind.Error);
+        Assert.Equal("No conversation found with session ID: gone", error.Text);
+        Assert.Equal(SessionState.NeedsYou, s.State);
+    }
+
+    [Fact]
+    public void MessagesTypedWhileWorkingAreQueued()
+    {
+        // /bin/cat keeps the "process" alive and silent, so the session stays Working without a real CLI.
+        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = "/bin/cat", WorkingDirectory = "/tmp" });
+        s.Send("first");
+        Assert.Equal(SessionState.Working, s.State);
+        s.Send("second");
+        s.Send("third");
+        Assert.Equal(["second", "third"], s.Queued);
+
+        s.HandleLine(Fixtures.ResultOk);
+        s.DrainChanges();
+        Assert.Equal(["third"], s.Queued);
+        Assert.Equal(SessionState.Working, s.State);
+    }
+
+    [Fact]
+    public void AQueueIsHeldWhenTheTurnEndsNeedingYou()
+    {
+        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = "/bin/cat", WorkingDirectory = "/tmp" });
+        s.Send("first");
+        s.Send("second");
+        s.HandleLine(Fixtures.ResultDenied);
+        s.DrainChanges();
+        Assert.Equal(SessionState.NeedsYou, s.State);
+        Assert.Equal(["second"], s.Queued);
+        Assert.True(s.QueueHeld);
+
+        // A later clean turn must not fire it behind the user's back.
+        s.HandleLine(Fixtures.ResultOk);
+        s.DrainChanges();
+        Assert.Equal(["second"], s.Queued);
+    }
+
+    [Fact]
+    public void AQueuedMessageCanBeDropped()
+    {
+        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = "/bin/cat", WorkingDirectory = "/tmp" });
+        s.Send("first");
+        s.Send("second");
+        s.Unqueue(0);
+        Assert.Empty(s.Queued);
+    }
+
+    [Fact]
     public void ItemsOnlyChangeInDrain()
     {
         var s = Feed(Fixtures.Init, Fixtures.Text);

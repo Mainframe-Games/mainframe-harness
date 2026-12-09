@@ -22,6 +22,7 @@ internal sealed partial class HarnessUi
     private readonly HashSet<ClaudeSession> _sessionsWithSavedId = [];
     private ClaudeSession? _renderedSession;
     private long _renderedVersion = -1;
+    private int _renderedSecond = -1;
     private bool _pushToTalk;
 
     private void RegisterSessionActions(Action<string, Action<string?>> on)
@@ -80,6 +81,46 @@ internal sealed partial class HarnessUi
             }
         });
         on("dismiss-permission", _ => SetHidden("permission-bar", true));
+        on("lightbox", arg =>
+        {
+            if (arg is null) return;
+            // Every picture the session was sent, so the arrows walk the whole conversation, not one message.
+            _shots = _current?.Active is { } s
+                ? s.Items.Where(i => i.Kind == TranscriptKind.User).SelectMany(i => MessageImages.From(i.Text))
+                    .Distinct(StringComparer.Ordinal).ToList()
+                : [];
+            if (!_shots.Contains(arg, StringComparer.Ordinal))
+                _shots = [arg];
+            _shot = Math.Max(0, _shots.IndexOf(arg));
+            RenderLightbox();
+        });
+        on("lightbox-next", _ => StepShot(1));
+        on("lightbox-prev", _ => StepShot(-1));
+        on("lightbox-close", _ => { _shots = []; RenderLightbox(); });
+        on("answer", arg =>
+        {
+            if (arg is null) return;
+            if (GetElementById("composer-input") is { } input)
+                input.Value = input.Value is { Length: > 0 } typed ? typed.TrimEnd() + "\n" + arg : arg;
+            SendComposer();
+        });
+        on("requeue", arg =>
+        {
+            if (_current?.Active is not { } s || !int.TryParse(arg, out var i) || i >= s.Queued.Count) return;
+            var text = s.Queued[i];
+            s.Unqueue(i);
+            if (GetElementById("composer-input") is { } input)
+                input.Value = input.Value is { Length: > 0 } typed ? typed.TrimEnd() + "\n" + text : text;
+            RenderSessions(force: false);
+        });
+        on("unqueue", arg =>
+        {
+            if (_current?.Active is { } s && int.TryParse(arg, out var i))
+            {
+                s.Unqueue(i);
+                RenderSessions(force: false);
+            }
+        });
         on("att-remove", arg =>
         {
             if (_current is { } p && int.TryParse(arg, out var i) && i >= 0 && i < p.Attachments.Count)
@@ -295,6 +336,53 @@ internal sealed partial class HarnessUi
     }
 
     /// <summary>The attached files above the composer: images as thumbnails, anything else as a named chip.</summary>
+    /// <summary>
+    /// Buttons for the answers the last message offers, so a question can be clicked rather than typed. The -p CLI has
+    /// no tool for asking one, so the options are read out of the message itself (see <see cref="AnswerOptions"/>).
+    /// </summary>
+    private ClaudeSession? _answersSession;
+    private long _answersVersion = -1;
+
+    private void RenderAnswers(ClaudeSession? session)
+    {
+        if (session == _answersSession && session?.Version == _answersVersion)
+            return;
+        _answersSession = session;
+        _answersVersion = session?.Version ?? -1;
+
+        var last = session is { State: SessionState.Idle } s ? s.Items.LastOrDefault(i => i.Kind != TranscriptKind.Result) : null;
+        var options = last is { Kind: TranscriptKind.Assistant } ? AnswerOptions.From(last.Text) : [];
+        SetHidden("answer-bar", options.Count == 0);
+        if (options.Count == 0)
+            return;
+        var sb = new StringBuilder($"<div class=\"dim small\" style=\"margin-right: 4dp;\">Answer:</div>");
+        foreach (var option in options)
+            sb.Append($"<div class=\"btn\" title=\"{Markup.E(option)}\" {Markup.Act("answer", option)}>{Markup.E(Markup.Trim(option, 42))}</div>");
+        SetRml("answer-bar", sb.ToString());
+    }
+
+    /// <summary>Messages typed mid-turn, waiting above the composer until the turn ends.</summary>
+    private void RenderQueued(ClaudeSession? session)
+    {
+        var queued = session?.Queued ?? [];
+        SetHidden("composer-queue", queued.Count == 0);
+        var held = session?.QueueHeld == true;
+        var sb = new StringBuilder();
+        for (var i = 0; i < queued.Count; i++)
+        {
+            var index = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var title = held
+                ? "Not sent: the turn ended needing you. Click to put it back in the composer."
+                : queued[i];
+            sb.Append($"<div class=\"att{(held ? " held" : "")}\" title=\"{Markup.E(title)}\" {Markup.Act("requeue", index)}>")
+              .Append($"<div class=\"name\">{Markup.Icon(held ? "stop" : "send", "ic-sm")}")
+              .Append($"{Markup.E(Markup.Trim(queued[i].Split('\n', 2)[0], 60))}</div>")
+              .Append($"<div class=\"x\" title=\"Drop this message\" {Markup.Act("unqueue", index)}>{Markup.Icon("x", "ic-sm")}</div></div>");
+        }
+
+        SetRml("composer-queue", sb.ToString());
+    }
+
     private void RenderAttachments()
     {
         var files = _current?.Attachments ?? [];
@@ -315,8 +403,7 @@ internal sealed partial class HarnessUi
     }
 
     /// <summary>What the engine's image loader draws (stb plus SVG); anything else gets a named chip.</summary>
-    private static bool IsImage(string path) =>
-        Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".tga" or ".svg";
+    private static bool IsImage(string path) => MessageImages.IsImage(path);
 
     private void SendComposer()
     {
@@ -340,13 +427,10 @@ internal sealed partial class HarnessUi
         }
 
         var session = p.Active ?? NewSession(p.Info.Path, null);
-        if (session.State == SessionState.Working)
-        {
-            SetStatus("Claude is still working; stop it first or wait for the turn to end.");
-            return;
-        }
-
+        var queuing = session.State == SessionState.Working;
         session.Send(WithAttachments(text, p));
+        if (queuing)
+            SetStatus("Queued: it sends when this turn ends.");
         p.Attachments.Clear();
         RenderAttachments();
         if (input is not null) input.Value = "";
@@ -398,6 +482,7 @@ internal sealed partial class HarnessUi
         var active = p?.Active;
         RenderSessionTabs(p);
         RenderAttachments();
+        RenderQueued(active);
         RenderSessionPanel();
 
         // Replacing the transcript's RML puts RmlUi's scroll back at the top, so a reader who scrolled up is left
@@ -405,10 +490,14 @@ internal sealed partial class HarnessUi
         // _scrollTranscript > 0 means the last render's jump to the end has not landed yet: the position measured
         // then is the top RmlUi reset to, not where the reader put it.
         var holding = _scrollTranscript == 0 && !force && scroll && active == _renderedSession && !TranscriptAtBottom();
-        if (!holding && (force || active != _renderedSession || active is not null && active.Version != _renderedVersion))
+        // The working line carries a clock, so a turn redraws once a second even when no event arrived.
+        var second = active is { State: SessionState.Working, TurnStarted: { } t } ? (int)(DateTimeOffset.UtcNow - t).TotalSeconds : -1;
+        if (!holding && (force || active != _renderedSession || second != _renderedSecond
+            || active is not null && active.Version != _renderedVersion))
         {
             _renderedSession = active;
             _renderedVersion = active?.Version ?? -1;
+            _renderedSecond = second;
             SetRml("transcript", active is null || active.Items.Count == 0 ? EmptySessionRml(p, active) : TranscriptRml(active));
             if (scroll)
                 ScrollToEnd(sameFrame: !force);
@@ -425,6 +514,7 @@ internal sealed partial class HarnessUi
                 $"<div class=\"btn primary\" {Markup.Act("allow-tools")}>{Markup.Icon("check")}Allow and continue</div>");
         }
 
+        RenderAnswers(active);
         var working = active?.State == SessionState.Working;
         SetRml("send", Markup.Icon(working ? "stop" : "send"));
         GetElementById("send")?.SetClass("danger", working);
@@ -514,7 +604,9 @@ internal sealed partial class HarnessUi
             switch (item.Kind)
             {
                 case TranscriptKind.User:
-                    sb.Append($"<div class=\"msg-user\">{Markup.E(item.Text)}</div>");
+                    sb.Append($"<div class=\"msg-user\">{Markup.E(item.Text)}");
+                    AppendShots(sb, MessageImages.From(item.Text));
+                    sb.Append("</div>");
                     break;
                 case TranscriptKind.Assistant:
                     sb.Append($"<div class=\"msg-assistant\">{MarkdownToRml.Convert(item.Text)}</div>");
@@ -549,7 +641,7 @@ internal sealed partial class HarnessUi
 
         if (inTools) sb.Append("</div>");
         if (s.State == SessionState.Working)
-            sb.Append("<div class=\"msg-thinking\">Working…</div>");
+            sb.Append($"<div class=\"msg-thinking\">{WorkingLine(s)}</div>");
         sb.Append("<div id=\"transcript-end\"></div>");
         return sb.ToString();
     }
@@ -560,6 +652,69 @@ internal sealed partial class HarnessUi
         var summary = (item.ToolSummary ?? "").Replace(Home, "~", StringComparison.Ordinal);
         var name = item.ToolName ?? "";
         return name.Length > 0 && summary.StartsWith(name, StringComparison.Ordinal) ? summary[name.Length..].TrimStart() : summary;
+    }
+
+    /// <summary>
+    /// What the turn is doing right now, instead of a bare "Working…": the tool it is waiting on, or whether it is
+    /// thinking or writing, and how long it has been at it.
+    /// </summary>
+    private static string WorkingLine(ClaudeSession s)
+    {
+        var clock = s.TurnStarted is { } started
+            ? $"<span class=\"dim\"> · {TurnSummary.Elapsed((long)(DateTimeOffset.UtcNow - started).TotalMilliseconds)}</span>"
+            : "";
+        if (s.Items.LastOrDefault(i => i is { Kind: TranscriptKind.Tool, ToolStatus: ToolStatus.Running }) is { } tool)
+            return $"{ToolVerb(tool)} <b>{Markup.E(tool.ToolName ?? "")}</b> {Markup.E(Markup.Trim(ToolArg(tool), 80))}{clock}";
+        return s.Items.LastOrDefault(i => i.Kind is TranscriptKind.Assistant or TranscriptKind.Thinking or TranscriptKind.User)?.Kind switch
+        {
+            TranscriptKind.Assistant => "Writing" + clock,
+            TranscriptKind.Thinking => "Thinking" + clock,
+            _ => "Working" + clock,
+        };
+    }
+
+    private static string ToolVerb(TranscriptItem tool) => tool.ToolName switch
+    {
+        "Bash" => tool.Background ? "Started" : "Running",
+        "Read" or "Glob" or "Grep" or "NotebookRead" => "Reading",
+        "Edit" or "MultiEdit" or "Write" or "NotebookEdit" => "Editing",
+        "WebFetch" or "WebSearch" => "Searching",
+        "Task" or "Agent" => "Waiting on",
+        "Skill" => "Using",
+        _ => "Calling",
+    };
+
+    private List<string> _shots = [];
+    private int _shot;
+
+    private void StepShot(int by)
+    {
+        if (_shots.Count == 0) return;
+        _shot = (_shot + by % _shots.Count + _shots.Count) % _shots.Count;
+        RenderLightbox();
+    }
+
+    /// <summary>The full-window picture viewer: every picture the session was sent, in the order they were sent.</summary>
+    private void RenderLightbox()
+    {
+        SetHidden("lightbox-backdrop", _shots.Count == 0);
+        if (_shots.Count == 0)
+            return;
+        var path = _shots[_shot];
+        SetText("lightbox-name", path.Replace(Home, "~", StringComparison.Ordinal));
+        SetText("lightbox-count", $"{_shot + 1} / {_shots.Count}");
+        SetRml("lightbox-body", $"<img src=\"{Markup.E(path)}\"/>");
+    }
+
+    /// <summary>Attached pictures under the message that sent them; a click opens the viewer.</summary>
+    private static void AppendShots(StringBuilder sb, IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0)
+            return;
+        sb.Append("<div class=\"msg-shots row\">");
+        foreach (var path in paths)
+            sb.Append($"<img class=\"msg-shot\" src=\"{Markup.E(path)}\" {Markup.Act("lightbox", path)}/>");
+        sb.Append("</div>");
     }
 
     private static string ToolLine(TranscriptItem item) =>

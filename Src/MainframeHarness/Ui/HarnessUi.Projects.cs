@@ -159,6 +159,8 @@ internal sealed partial class HarnessUi
             project.Status = status;
             if (changed)
             {
+                if (project == _current)
+                    ForgetWorkingPictures();
                 RenderProjects();
                 if (project == _current)
                 {

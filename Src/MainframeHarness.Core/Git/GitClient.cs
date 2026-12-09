@@ -24,6 +24,38 @@ public sealed class GitClient(string repoPath, ProcessRunner? runner = null)
 
     // ---- reads ----
 
+    /// <summary>
+    /// Writes one blob ("HEAD:a.png", ":a.png" for the index) to <paramref name="outPath"/> with the repository's
+    /// filters applied, so a Git LFS pointer arrives as the file it stands for. Null on success, else git's reason.
+    /// Bytes go through the raw stream: the text runner would mangle them.
+    /// </summary>
+    public async Task<string?> SaveBlobAsync(string revPath, string outPath)
+    {
+        var info = ProcessRunner.CreateStartInfo("git", ["cat-file", "--filters", revPath], RepoPath);
+        string why;
+        try
+        {
+            using var process = System.Diagnostics.Process.Start(info);
+            if (process is null)
+                return "git did not start";
+            // Read stderr while the bytes copy: the LFS smudge filter writes there, and a full pipe would hang git.
+            var stderr = process.StandardError.ReadToEndAsync();
+            await using (var file = File.Create(outPath))
+                await process.StandardOutput.BaseStream.CopyToAsync(file).ConfigureAwait(false);
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            if (process.ExitCode == 0)
+                return null;
+            why = (await stderr.ConfigureAwait(false)).Trim();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            why = e.Message;
+        }
+
+        try { File.Delete(outPath); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return why.Length > 0 ? why : $"git could not read {revPath}";
+    }
+
     public async Task<GitStatus> StatusAsync() => GitParsers.ParseStatus(
         await Read("--no-optional-locks", "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all").ConfigureAwait(false));
 

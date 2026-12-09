@@ -38,6 +38,23 @@ public sealed class TempRepo : IDisposable
 
 public class GitIntegrationTests
 {
+    [Fact]
+    public async Task SaveBlobWritesBytesFromAnyRevision()
+    {
+        using var repo = new TempRepo();
+        byte[] first = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+        File.WriteAllBytes(Path.Combine(repo.Path, "a.png"), first);
+        repo.Commit("add a.png");
+        File.WriteAllBytes(Path.Combine(repo.Path, "a.png"), [.. first, 9, 9]);
+
+        var outPath = Path.Combine(Path.GetTempPath(), "mfh-blob-" + Guid.NewGuid().ToString("N")[..8]);
+        Assert.Null(await repo.Git.SaveBlobAsync("HEAD:a.png", outPath));
+        Assert.Equal(first, File.ReadAllBytes(outPath));
+        Assert.NotNull(await repo.Git.SaveBlobAsync("HEAD:nope.png", outPath + "2"));
+        Assert.False(File.Exists(outPath + "2"));
+        File.Delete(outPath);
+    }
+
     private static string Lines(params (int, string)[] changes)
     {
         var l = Enumerable.Range(1, 20).Select(i => "line" + i).ToArray();

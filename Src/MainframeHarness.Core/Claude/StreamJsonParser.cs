@@ -42,9 +42,13 @@ public sealed record TokenUsage(long Input, long Output, long CacheRead, long Ca
     public long ContextTokens => Input + CacheRead + CacheCreation;
 }
 
-/// <summary>The end of a turn. <paramref name="Usage"/> is null when the line carried no usage.</summary>
+/// <summary>
+/// The end of a turn. <paramref name="NumTurns"/> is 0 on the empty result the CLI sends to acknowledge --resume,
+/// which is not a turn ending at all.
+/// </summary>
 public sealed record ResultEvent(bool IsError, long DurationMs, decimal TotalCostUsd, string? SessionId, string? Text,
-    IReadOnlyList<PermissionDenial> PermissionDenials, TokenUsage? Usage = null) : ClaudeEvent;
+    IReadOnlyList<PermissionDenial> PermissionDenials, TokenUsage? Usage = null, IReadOnlyList<string>? Errors = null,
+    int NumTurns = 0) : ClaudeEvent;
 
 /// <summary>Raised by the session itself when the child process ends; not a CLI event.</summary>
 internal sealed record ProcessExitedEvent(object? Source, int ExitCode, string StderrTail) : ClaudeEvent;
@@ -136,7 +140,7 @@ public static class StreamJsonParser
         var cost = root.TryGetProperty("total_cost_usd", out var c) && c.ValueKind == JsonValueKind.Number ? c.GetDecimal() : 0m;
         var dur = root.TryGetProperty("duration_ms", out var d2) && d2.ValueKind == JsonValueKind.Number ? (long)d2.GetDouble() : 0;
         return new ResultEvent(Flag(root, "is_error"), dur, cost, Str(root, "session_id"), Str(root, "result"), denials,
-            ParseUsage(root));
+            ParseUsage(root), StringList(root, "errors"), (int)Num(root, "num_turns"));
     }
 
     private static TokenUsage? ParseUsage(JsonElement root)
