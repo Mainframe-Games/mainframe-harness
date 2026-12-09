@@ -42,6 +42,7 @@ public sealed class ClaudeSession : IDisposable
     private int contextWindow;
     private readonly List<string> queued = [];
     private readonly List<PermissionRequestEvent> permissions = [];
+    private readonly HashSet<string> deniedHere = [];
 
     public ClaudeSession(ClaudeSessionOptions options)
     {
@@ -199,6 +200,9 @@ public sealed class ClaudeSession : IDisposable
             return;
         var request = permissions[index];
         permissions.RemoveAt(index);
+        // The CLI lists this call in the result's permission_denials too; the user already said no to it.
+        if (!allow && request.ToolUseId is { } id)
+            deniedHere.Add(id);
         WriteLine(PermissionResponseLine(request, allow, always, interrupt: interrupting));
         if (permissions.Count == 0 && State == SessionState.NeedsYou)
             State = SessionState.Working;
@@ -327,7 +331,9 @@ public sealed class ClaudeSession : IDisposable
             return;
         }
 
-        PendingPermissionTools = r.PermissionDenials.Select(d => d.ToolName).Distinct().ToList();
+        PendingPermissionTools = r.PermissionDenials.Where(d => d.ToolUseId is null || !deniedHere.Contains(d.ToolUseId))
+            .Select(d => d.ToolName).Distinct().ToList();
+        deniedHere.Clear();
         // A failed --resume says why in "errors" and leaves "result" empty; without this the turn stops with no reason.
         var why = string.IsNullOrWhiteSpace(r.Text) ? string.Join('\n', r.Errors ?? []) : r.Text!;
         if (r.IsError && why.Length > 0)
