@@ -7,3 +7,9 @@
 artifacts/
 TestResults/
 .claude/worktrees/
+
+# Mainframe project layout
+builds/
+*.blend1
+docs/.obsidian/*
+!docs/.obsidian/app.json

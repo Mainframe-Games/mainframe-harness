@@ -1,0 +1,12 @@
+# The Mainframe workflow's check (.agents/workflow.md), from the workflow repo at a release tag.
+name: workflow
+on: pull_request
+jobs:
+  workflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: git clone -q --depth 1 --branch v2.0.0 https://github.com/Mainframe-Games/workflow.git "$RUNNER_TEMP/workflow"
+      - run: bash "$RUNNER_TEMP/workflow/scripts/check.sh" --base origin/${{ github.base_ref }}
