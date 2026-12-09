@@ -13,3 +13,6 @@ builds/
 *.blend1
 docs/.obsidian/*
 !docs/.obsidian/app.json
+
+# The theme sheet the app generates from harness.rcss (ThemeCss).
+Src/MainframeHarness/Assets/Harness/theme.rcss
