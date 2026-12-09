@@ -75,7 +75,7 @@ internal sealed partial class HarnessUi
 
     private void FocusTerminal()
     {
-        if (_termFontMissing) GetElementById("term-out")?.Element.SetProperty("font-family", "Roboto Mono");
+        if (_termFontMissing) GetElementById("term-out")?.Element.SetProperty("font-family", "JetBrains Mono");
         GetElementById("term-capture")?.Focus();
         if (CurrentTerminal is { } t) t.RenderedVersion = -1;
     }

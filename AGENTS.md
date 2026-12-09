@@ -45,7 +45,7 @@ just screenshots  # regenerate docs/images (README)
   inline block (`.btn`).
 - There is no `!important`; an id rule that sets `display` beats `.hidden`, so `.hidden` is listed id by id at the end
   of `harness.rcss`. Add a new id there when it gets `display` and can be hidden.
-- The fonts (LatoLatin, Roboto Mono) have no arrows, check marks or emoji: use the icons (`Markup.Ok`, `Markup.Fail`)
+- The fonts (LatoLatin for text, JetBrains Mono for code, loaded by `HarnessUi.LoadCodeFont`) have no arrows, check marks or emoji: use the icons (`Markup.Ok`, `Markup.Fail`)
   and words. `Markup.E` drops emoji.
 - `UiDocument` has a member named `Rml`: the RML helpers are `Markup`.
 - Dynamic regions go through `SetRml` (skips unchanged strings); clicks route through `data-action` / `data-arg`.
