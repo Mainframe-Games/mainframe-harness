@@ -81,6 +81,22 @@ internal sealed partial class HarnessUi
             }
         });
         on("dismiss-permission", _ => SetHidden("permission-bar", true));
+        on("lightbox", arg =>
+        {
+            if (arg is null) return;
+            // Every picture the session was sent, so the arrows walk the whole conversation, not one message.
+            _shots = _current?.Active is { } s
+                ? s.Items.Where(i => i.Kind == TranscriptKind.User).SelectMany(i => MessageImages.From(i.Text))
+                    .Distinct(StringComparer.Ordinal).ToList()
+                : [];
+            if (!_shots.Contains(arg, StringComparer.Ordinal))
+                _shots = [arg];
+            _shot = Math.Max(0, _shots.IndexOf(arg));
+            RenderLightbox();
+        });
+        on("lightbox-next", _ => StepShot(1));
+        on("lightbox-prev", _ => StepShot(-1));
+        on("lightbox-close", _ => { _shots = []; RenderLightbox(); });
         on("answer", arg =>
         {
             if (arg is null) return;
@@ -387,8 +403,7 @@ internal sealed partial class HarnessUi
     }
 
     /// <summary>What the engine's image loader draws (stb plus SVG); anything else gets a named chip.</summary>
-    private static bool IsImage(string path) =>
-        Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".tga" or ".svg";
+    private static bool IsImage(string path) => MessageImages.IsImage(path);
 
     private void SendComposer()
     {
@@ -589,7 +604,9 @@ internal sealed partial class HarnessUi
             switch (item.Kind)
             {
                 case TranscriptKind.User:
-                    sb.Append($"<div class=\"msg-user\">{Markup.E(item.Text)}</div>");
+                    sb.Append($"<div class=\"msg-user\">{Markup.E(item.Text)}");
+                    AppendShots(sb, MessageImages.From(item.Text));
+                    sb.Append("</div>");
                     break;
                 case TranscriptKind.Assistant:
                     sb.Append($"<div class=\"msg-assistant\">{MarkdownToRml.Convert(item.Text)}</div>");
@@ -666,6 +683,39 @@ internal sealed partial class HarnessUi
         "Skill" => "Using",
         _ => "Calling",
     };
+
+    private List<string> _shots = [];
+    private int _shot;
+
+    private void StepShot(int by)
+    {
+        if (_shots.Count == 0) return;
+        _shot = (_shot + by % _shots.Count + _shots.Count) % _shots.Count;
+        RenderLightbox();
+    }
+
+    /// <summary>The full-window picture viewer: every picture the session was sent, in the order they were sent.</summary>
+    private void RenderLightbox()
+    {
+        SetHidden("lightbox-backdrop", _shots.Count == 0);
+        if (_shots.Count == 0)
+            return;
+        var path = _shots[_shot];
+        SetText("lightbox-name", path.Replace(Home, "~", StringComparison.Ordinal));
+        SetText("lightbox-count", $"{_shot + 1} / {_shots.Count}");
+        SetRml("lightbox-body", $"<img src=\"{Markup.E(path)}\"/>");
+    }
+
+    /// <summary>Attached pictures under the message that sent them; a click opens the viewer.</summary>
+    private static void AppendShots(StringBuilder sb, IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0)
+            return;
+        sb.Append("<div class=\"msg-shots row\">");
+        foreach (var path in paths)
+            sb.Append($"<img class=\"msg-shot\" src=\"{Markup.E(path)}\" {Markup.Act("lightbox", path)}/>");
+        sb.Append("</div>");
+    }
 
     private static string ToolLine(TranscriptItem item) =>
         $"<b>{Markup.E(item.ToolName ?? "")}</b> {Markup.E(Markup.Trim(ToolArg(item), 140))}";

@@ -64,7 +64,8 @@ It has failed, even if it works, if:
   **Terminal**, **Finder**, and a `just` recipe runner.
 - **Centre:** one tab per Claude Code session (working, needs you, or idle), the transcript with collapsed tool calls
   and the plan, and the composer: model, permission mode, attached files, the dictation button and send. A message typed
-  mid-turn queues above the composer; a question whose answers can be read off the reply gets buttons.
+  mid-turn queues above the composer; a question whose answers can be read off the reply gets buttons; an attached
+  picture is drawn under its message, and a click opens it full window with arrows through the rest.
 - **Side panel (right):** four tabs.
   - **Session:** what the live session runs with — model, permission mode, cost, how full its context window is, and
     the working directory — and what it is doing: running subagents, the shells it sent to the background (that call

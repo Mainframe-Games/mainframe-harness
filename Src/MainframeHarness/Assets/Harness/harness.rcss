@@ -251,6 +251,20 @@ table.md-table thead td { font-weight: bold; }
 .ctx-fill.warn { background-color: #f59e0b; }
 .ctx-fill.hot { background-color: #ef4444; }
 #answer-bar { flex: 0 0 auto; flex-wrap: wrap; align-items: center; padding: 6dp 24dp; border-top: 1dp #2c3039; background-color: #1b1d23; }
+/* Pictures in the transcript, and the viewer a click opens. */
+.msg-shots { flex-wrap: wrap; margin-top: 8dp; }
+/* Width only: RmlUi keeps an image's ratio when one dimension is given, and clips when both are capped. */
+.msg-shot { width: 240dp; margin: 0dp 8dp 8dp 0dp; border: 1dp #343947; border-radius: 6dp; cursor: pointer; }
+.msg-shot:hover { border-color: #38bdf8; }
+#lightbox-backdrop { position: absolute; top: 0dp; left: 0dp; width: 100%; height: 100%; background-color: #000000e0;
+    display: flex; align-items: center; justify-content: center; z-index: 40; }
+#lightbox { display: flex; flex-direction: column; width: 86%; height: 86%; background-color: #1b1d23;
+    border: 1dp #2c3039; border-radius: 10dp; padding: 10dp; }
+#lightbox-bar { flex: 0 0 auto; align-items: center; margin-bottom: 8dp; }
+#lightbox-count { margin: 0dp 8dp; }
+#lightbox-body { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+/* Cap the width only: small pictures stay their size, big ones scale down, neither gets clipped. */
+#lightbox-body img { max-width: 100%; }
 .imgdiff { align-items: flex-start; }
 .imgside { flex: 1 1 0dp; padding: 6dp 10dp; }
 .imgblob { max-width: 100%; margin-top: 6dp; }
@@ -305,7 +319,7 @@ table.md-table thead td { font-weight: bold; }
 #term-capture { position: absolute; left: 0dp; bottom: 0dp; width: 1dp; height: 1dp; opacity: 0; }
 
 /* Last, and id-qualified: RmlUi has no !important, and id rules that set display would beat a bare class. */
-.hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #composer-files.hidden, #composer-queue.hidden, #side-term.hidden, #model-menu.hidden, #workspace-menu.hidden, #settings-backdrop.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #answer-bar.hidden, #side-docs.hidden, #side-flow.hidden, #side-session.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden { display: none; }
+.hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #composer-files.hidden, #composer-queue.hidden, #side-term.hidden, #model-menu.hidden, #workspace-menu.hidden, #settings-backdrop.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #answer-bar.hidden, #lightbox-backdrop.hidden, #side-docs.hidden, #side-flow.hidden, #side-session.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden { display: none; }
 .proj .pname { margin-right: 14dp; }
 .proj .dot { position: absolute; right: 10dp; top: 12dp; margin-left: 0dp; }
 .empty-title { display: block; padding: 40dp 0dp 16dp 0dp; text-align: center; color: #9aa1b0; font-size: 14dp; }

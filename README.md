@@ -60,6 +60,8 @@ PR and a Finder window. The harness puts all of that behind one project list:
   composer for review. It is never sent on its own.
 - **Type while it works:** a message sent mid-turn waits above the composer and goes the moment the turn ends. Drop it
   with its ×.
+- **Attached pictures are drawn in the transcript** under the message that sent them, with the path kept (that is what
+  Claude read). Click one to open it full window, and step through every picture the session was sent.
 - **Answer by clicking:** when a reply ends in a question whose answers can be read off it — a list of bold labels, or a
   short yes-or-no — the options appear as buttons above the composer. Anything else is typed, as before.
 

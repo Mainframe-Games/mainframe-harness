@@ -145,6 +145,19 @@
   <div id="workspace-menu" class="hidden"></div>
   <div id="settings-backdrop" class="hidden"><div id="settings"><div id="settings-body"></div></div></div>
 
+  <div id="lightbox-backdrop" class="hidden" data-action="lightbox-close">
+    <div id="lightbox">
+      <div id="lightbox-bar" class="row">
+        <div id="lightbox-name" class="mono small dim spacer ellipsis"></div>
+        <div class="btn icon-only" data-action="lightbox-prev" title="Previous"><img class="ic" src="icons/back.svg"/></div>
+        <div id="lightbox-count" class="dim small"></div>
+        <div class="btn icon-only" data-action="lightbox-next" title="Next"><img class="ic" src="icons/play.svg"/></div>
+        <div class="btn icon-only" data-action="lightbox-close" title="Close"><img class="ic" src="icons/x.svg"/></div>
+      </div>
+      <div id="lightbox-body"></div>
+    </div>
+  </div>
+
   <div id="dialog-backdrop" class="hidden">
     <div id="dialog">
       <div id="dialog-title"></div>
