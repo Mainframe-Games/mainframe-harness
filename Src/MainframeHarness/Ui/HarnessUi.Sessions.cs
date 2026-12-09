@@ -705,7 +705,9 @@ internal sealed partial class HarnessUi
             _renderedSession = active;
             _renderedVersion = active?.Version ?? -1;
             _renderedSecond = second;
+            _words.Clear();
             SetRml("transcript", active is null || active.Items.Count == 0 ? EmptySessionRml(p, active) : TranscriptRml(active));
+            IndexWords();
             if (scroll)
                 ScrollToEnd(sameFrame: !force);
         }
@@ -819,6 +821,7 @@ internal sealed partial class HarnessUi
     private string TranscriptRml(ClaudeSession s)
     {
         var sb = new StringBuilder();
+        _words.Clear();
         var items = s.Items;
         var start = Math.Max(0, items.Count - TranscriptMaxItems);
         if (start > 0)
@@ -838,12 +841,12 @@ internal sealed partial class HarnessUi
             switch (item.Kind)
             {
                 case TranscriptKind.User:
-                    sb.Append($"<div class=\"msg-user\">{MarkdownToRml.Convert(item.Text)}");
+                    sb.Append($"<div class=\"msg-user\">{SelectableRml.Wrap(MarkdownToRml.Convert(item.Text), _words)}");
                     AppendShots(sb, MessageImages.From(item.Text));
                     sb.Append("</div>");
                     break;
                 case TranscriptKind.Assistant:
-                    sb.Append($"<div class=\"msg-assistant\">{MarkdownToRml.Convert(item.Text)}</div>");
+                    sb.Append($"<div class=\"msg-assistant\">{SelectableRml.Wrap(MarkdownToRml.Convert(item.Text), _words)}</div>");
                     break;
                 case TranscriptKind.Thinking:
                     sb.Append($"<div class=\"msg-thinking\">{Markup.E(Markup.Trim(item.Text, 400))}</div>");
@@ -865,10 +868,10 @@ internal sealed partial class HarnessUi
                     break;
                 case TranscriptKind.Result:
                 case TranscriptKind.System:
-                    sb.Append($"<div class=\"msg-result\">{Markup.E(item.Text)}</div>");
+                    sb.Append($"<div class=\"msg-result\">{SelectableRml.Wrap(Markup.E(item.Text), _words)}</div>");
                     break;
                 case TranscriptKind.Error:
-                    sb.Append($"<div class=\"msg-error\">{Markup.E(item.Text)}</div>");
+                    sb.Append($"<div class=\"msg-error\">{SelectableRml.Wrap(Markup.E(item.Text), _words)}</div>");
                     break;
             }
         }

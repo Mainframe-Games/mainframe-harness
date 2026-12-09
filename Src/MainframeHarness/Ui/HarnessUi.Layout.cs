@@ -55,6 +55,7 @@ internal sealed partial class HarnessUi
 
     private void OnMouseDown(RmlEvent e)
     {
+        OnWordMouseDown(e);
         if (e.Target.GetAttribute("data-split") is not { } name || !Splits.TryGetValue(name, out var split)) return;
         var size = _settings.PanelSizes.TryGetValue(name, out var saved) ? saved : split.Default;
         _drag = (name, e.GetParameter("mouse_x", 0), e.GetParameter("mouse_y", 0), size);
@@ -62,6 +63,7 @@ internal sealed partial class HarnessUi
 
     private void OnMouseMove(RmlEvent e)
     {
+        OnWordMouseMove(e);
         if (_drag is not { } d) return;
         var split = Splits[d.Name];
         var ratio = Parent is UiLayer { Context: { } c } ? c.DensityIndependentPixelRatio : 1f;
@@ -71,6 +73,7 @@ internal sealed partial class HarnessUi
 
     private void OnMouseUp(RmlEvent e)
     {
+        _wordDrag = false;
         if (_drag is null) return;
         _drag = null;
         SaveSettings();

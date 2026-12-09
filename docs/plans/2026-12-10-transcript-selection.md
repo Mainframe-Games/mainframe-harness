@@ -19,15 +19,15 @@ No mode to enter first.
 
 ## Steps
 
-- [ ] `Core/Claude/SelectableRml.cs`: wrap each word of an RML fragment in `<span class="w" data-w="N">`, leaving
+- [x] `Core/Claude/SelectableRml.cs`: wrap each word of an RML fragment in `<span class="w" data-w="N">`, leaving
       tags, entities and spacing alone, and return the plain words for the clipboard. Verified by: unit tests over
       tags, entities, code blocks and empty input.
-- [ ] `HarnessUi.Sessions`: run message bodies through it, and keep the word list for the rendered transcript.
+- [x] `HarnessUi.Sessions`: run message bodies through it, and keep the word list for the rendered transcript.
       Verified by: `just shot` of a session, the text reads the same as before.
-- [ ] `HarnessUi.Selection` (new partial): mouse down, move and up over `.w` spans set a word range and mark it
+- [x] `HarnessUi.Selection` (new partial): mouse down, move and up over `.w` spans set a word range and mark it
       `sel`; a click outside clears it. Verified by: `just shot` after `--action select-words:3-9` shows the
       highlight.
-- [ ] Copy: `edit-copy` (Cmd+C, Edit > Copy) puts the selected words on `UiServer.ClipboardText` when the transcript
+- [x] Copy: `edit-copy` (Cmd+C, Edit > Copy) puts the selected words on `UiServer.ClipboardText` when the transcript
       holds a selection, else behaves as now. Verified by: a headless check that the clipboard holds the words.
 - [ ] Gates and a look at the picture.
 

@@ -1,0 +1,106 @@
+using System.Text;
+
+namespace MainframeHarness.Core.Claude;
+
+/// <summary>
+/// Makes an RML fragment selectable: every word becomes its own span, so a drag over the transcript can highlight a
+/// range of them. RmlUi has no document-wide text selection, and it hit-tests elements, not glyphs: one element per
+/// word is the smallest piece the UI can find under the mouse.
+/// </summary>
+public static class SelectableRml
+{
+    /// <summary>
+    /// Wraps each word of <paramref name="rml"/> in a span numbered from <paramref name="words"/>'s length, leaving
+    /// tags and spacing as they are, and appends each word's plain text (for the clipboard) to <paramref name="words"/>.
+    /// </summary>
+    public static string Wrap(string rml, List<string> words)
+    {
+        var sb = new StringBuilder(rml.Length * 2);
+        var i = 0;
+        while (i < rml.Length)
+        {
+            if (rml[i] == '<')
+            {
+                var end = rml.IndexOf('>', i);
+                if (end < 0)
+                {
+                    sb.Append(rml, i, rml.Length - i);
+                    break;
+                }
+
+                sb.Append(rml, i, end - i + 1);
+                i = end + 1;
+                continue;
+            }
+
+            var text = rml.IndexOf('<', i) is var next && next >= 0 ? next : rml.Length;
+            WrapWords(sb, rml.AsSpan(i, text - i), words);
+            i = text;
+        }
+
+        return sb.ToString();
+    }
+
+    private static void WrapWords(StringBuilder sb, ReadOnlySpan<char> text, List<string> words)
+    {
+        var i = 0;
+        while (i < text.Length)
+        {
+            var start = i;
+            while (i < text.Length && !char.IsWhiteSpace(text[i]))
+                i++;
+            if (i == start)
+            {
+                // Whitespace before any word: RmlUi drops a text node of nothing but whitespace, so it is lost either way.
+                while (i < text.Length && char.IsWhiteSpace(text[i]))
+                    i++;
+                sb.Append(text[start..i]);
+                continue;
+            }
+
+            var word = text[start..i];
+            var spacing = i;
+            while (i < text.Length && char.IsWhiteSpace(text[i]))
+                i++;
+            // The spacing goes inside the span: RmlUi drops whitespace standing alone between two elements.
+            sb.Append("<span class=\"w\" data-w=\"").Append(words.Count).Append("\">")
+              .Append(word).Append(text[spacing..i]).Append("</span>");
+            words.Add(Unescape(word));
+        }
+    }
+
+    /// <summary>The plain text of a word the markup escaped (see Markup.E), for the clipboard.</summary>
+    private static string Unescape(ReadOnlySpan<char> word)
+    {
+        if (word.IndexOf('&') < 0)
+            return word.ToString();
+        var sb = new StringBuilder(word.Length);
+        for (var i = 0; i < word.Length; i++)
+        {
+            if (word[i] != '&')
+            {
+                sb.Append(word[i]);
+                continue;
+            }
+
+            var end = word[i..].IndexOf(';');
+            var name = end < 0 ? default : word.Slice(i + 1, end - 1);
+            var plain = name switch
+            {
+                "amp" => "&", "lt" => "<", "gt" => ">", "quot" => "\"",
+                "#39" => "'", "#123" => "{", "#125" => "}", "#160" => " ",
+                _ => null,
+            };
+            if (plain is null)
+            {
+                sb.Append(word[i]);
+                continue;
+            }
+
+            sb.Append(plain);
+            i += end;
+        }
+
+        return sb.ToString();
+    }
+}
