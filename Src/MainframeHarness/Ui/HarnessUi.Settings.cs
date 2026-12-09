@@ -135,6 +135,14 @@ internal sealed partial class HarnessUi
         var sb = new StringBuilder();
         sb.Append($"<div class=\"row\"><div class=\"spacer\" style=\"font-size: 16dp; font-weight: bold;\">Settings</div><div class=\"btn icon-only\" title=\"Close (Esc)\" {Markup.Act("settings-close")}>{Markup.Icon("x")}</div></div>");
 
+        sb.Append("<div class=\"label set-h\">THEME</div><div class=\"dim small\">Dark palettes over the same stylesheet; the window repaints at once.</div>");
+        foreach (var theme in Themes.All)
+        {
+            var on = theme.Id == _settings.Theme;
+            sb.Append($"<div class=\"row set-row\"><div class=\"chip{(on ? " on" : "")}\" style=\"width: 110dp; text-align: center;\" {Markup.Act("theme", theme.Id)}>{(on ? Markup.Ok + " " : "")}{Markup.E(theme.Name)}</div>")
+              .Append($"<div class=\"dim small\">{Markup.E(theme.Description)}</div></div>");
+        }
+
         sb.Append("<div class=\"label set-h\">WORKSPACES</div><div class=\"dim small\">Each one lists its own projects; the sidebar shows one at a time.</div>");
         foreach (var w in _settings.Workspaces)
         {

@@ -30,6 +30,8 @@ internal sealed partial class HarnessUi : UiDocument
         Source = "Assets/Harness/main.rml";
         _ui.OnError = message => SetStatus(message, error: true);
         RegisterActions();
+        // Before the document loads: the sheet main.rml links has to exist, and the saved theme is the first paint.
+        ThemeFiles.Write(Core.Settings.Themes.ById(Core.Settings.HarnessSettings.Load(Core.Settings.HarnessSettings.DefaultPath).Theme), out _);
     }
 
     /// <summary>
@@ -65,6 +67,8 @@ internal sealed partial class HarnessUi : UiDocument
             _gitViewOpen = true;
         if (Tree is { } tree)
             tree.FilesDropped += OnFilesDropped;
+        if (Layer?.Server is { } server)
+            server.HotReloaded += (_, path) => OnHotReloaded(path);
         LoadSettingsAndProjects();
         RenderWorkspaces();
         if (_options.ScreenshotPath is null)
@@ -162,6 +166,7 @@ internal sealed partial class HarnessUi : UiDocument
         RegisterSettingsActions(On);
         RegisterTerminalActions(On);
         RegisterLayoutActions(On);
+        RegisterThemeActions(On);
     }
 
     private void OnClick(RmlEvent e)

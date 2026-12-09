@@ -60,6 +60,9 @@ public sealed class HarnessSettings
     public string? LastProject { get; set; }
     public string PermissionMode { get; set; } = "auto";
 
+    /// <summary>The <see cref="Themes"/> id the window is painted with.</summary>
+    public string Theme { get; set; } = Themes.Mainframe.Id;
+
     /// <summary>Bypass permissions is offered (--allow-dangerously-skip-permissions) unless the user opts out.</summary>
     public bool AllowBypassPermissions { get; set; } = true;
 
@@ -96,6 +99,7 @@ public sealed class HarnessSettings
             loaded.PinnedProjects ??= [];
             loaded.OpenSessions ??= [];
             loaded.PermissionMode ??= "auto";
+            loaded.Theme = Themes.ById(loaded.Theme).Id;
             loaded.PanelSizes ??= [];
             loaded.ResolvedModels ??= [];
             loaded.Workspaces ??= [];
