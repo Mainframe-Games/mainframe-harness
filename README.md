@@ -1,6 +1,8 @@
-<img src="docs/images/logo.png" width="96" align="right" alt="Mainframe Harness logo"/>
+<p align="center">
+  <img src="docs/images/logo.png" width="96" alt="Mainframe Harness logo"/>
+</p>
 
-# Mainframe Harness
+<h1 align="center">Mainframe Harness</h1>
 
 **One window for every project.** Pick a repository, talk or dictate to Claude Code about it, read its docs, run its
 `just` recipes, and drive its Git — branch graph, hunk staging, worktrees, PRs and CI — without leaving the app.
