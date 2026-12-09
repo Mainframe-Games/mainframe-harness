@@ -33,6 +33,19 @@ public sealed record UserEvent(IReadOnlyList<ContentBlock> Blocks, bool IsMeta, 
 public sealed record PermissionDenial(string ToolName, string? ToolUseId);
 
 /// <summary>
+/// control_request can_use_tool: the CLI (started with --permission-prompt-tool stdio) waits for an allow or deny.
+/// <paramref name="Suggestions"/> is the raw permission_suggestions array, sent back as-is for "always allow".
+/// </summary>
+public sealed record PermissionRequestEvent(string RequestId, string ToolName, JsonElement Input, string? Description,
+    string? ToolUseId, JsonElement Suggestions) : ClaudeEvent
+{
+    public bool CanAlwaysAllow => Suggestions.ValueKind == JsonValueKind.Array && Suggestions.GetArrayLength() > 0;
+}
+
+/// <summary>control_cancel_request: the CLI no longer waits for the answer to that request.</summary>
+public sealed record PermissionCancelEvent(string RequestId) : ClaudeEvent;
+
+/// <summary>
 /// Tokens, and the model's context window (0 when unknown). On an assistant message these are that one request's;
 /// on a result they are the whole turn's API calls added up, which is why the context gauge reads the assistant's.
 /// </summary>
@@ -75,6 +88,8 @@ public static class StreamJsonParser
                 "user" => Message(root, out _, out var blocks)
                     ? new UserEvent(blocks, Flag(root, "isMeta"), Sidechain(root)) : null,
                 "result" => ParseResult(root),
+                "control_request" => ParsePermissionRequest(root),
+                "control_cancel_request" => Str(root, "request_id") is { } id ? new PermissionCancelEvent(id) : null,
                 _ => null,
             };
         }
@@ -128,6 +143,16 @@ public static class StreamJsonParser
                 if (p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() is { } s)
                     list.Add(s);
         return list;
+    }
+
+    private static PermissionRequestEvent? ParsePermissionRequest(JsonElement root)
+    {
+        if (Str(root, "request_id") is not { } id || !root.TryGetProperty("request", out var r)
+            || Str(r, "subtype") != "can_use_tool" || Str(r, "tool_name") is not { } tool)
+            return null;
+        var input = r.TryGetProperty("input", out var i) ? i.Clone() : default;
+        var suggestions = r.TryGetProperty("permission_suggestions", out var s) ? s.Clone() : default;
+        return new PermissionRequestEvent(id, tool, input, Str(r, "description"), Str(r, "tool_use_id"), suggestions);
     }
 
     private static ResultEvent ParseResult(JsonElement root)

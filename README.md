@@ -54,8 +54,9 @@ PR and a Finder window. The harness puts all of that behind one project list:
   ⇧⌘M or type `/model` to choose Default, Opus, Sonnet, Haiku, Fable 5.2 or any model id (`/model <name>` switches
   directly).
 - **Permission mode** per message, **auto** by default. **Bypass permissions** is available by default
-  (`--allow-dangerously-skip-permissions`: offered, never the starting mode); turn it off in Settings. When Claude is
-  denied a tool, **Allow and continue** grants it and resumes.
+  (`--allow-dangerously-skip-permissions`: offered, never the starting mode); turn it off in Settings. When a tool
+  needs approval, the turn pauses on a bar above the composer: **Allow**, **Deny**, or **Always** (the CLI's own
+  suggestion, such as accepting edits for the session). A tool denied outright still gets **Allow and continue**.
 - Sessions are Claude Code's own: the empty tab lists the project's stored sessions (from the CLI's session store) to
   resume, and open tabs come back after a restart.
 - **Dictation:** hold ⌥Space (or click the mic) to record; Whisper transcribes on the device and the text lands in the
@@ -165,8 +166,7 @@ just screenshots                 # regenerate the images in this README (just sc
 
 ## Status
 
-An MVP, for the owner's own use on macOS. Not yet done: the weekly usage meter, answering permission prompts inline
-(today: Allow and continue), Mermaid diagrams in docs, idle throttling (the app renders at the display rate; this needs
+An MVP, for the owner's own use on macOS. Not yet done: the weekly usage meter, Mermaid diagrams in docs, idle throttling (the app renders at the display rate; this needs
 an engine hook), Windows and Linux.
 
 ## License

@@ -26,4 +26,7 @@ internal static class Fixtures
     public const string ResultResumeFailed = """{"type":"result","subtype":"error_during_execution","duration_ms":0,"is_error":true,"num_turns":0,"session_id":"gone","total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0},"modelUsage":{},"permission_denials":[],"errors":["No conversation found with session ID: gone"]}""";
     public const string RateLimit = """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","rateLimitType":"seven_day","utilization":0.8},"session_id":"s1"}""";
     public const string Garbage = "not json {{";
+    public const string PermissionRequest = """{"type":"control_request","request_id":"9a445e2d-4d07-4cdc-82e9-1cd95f0ae4b9","request":{"subtype":"can_use_tool","tool_name":"Write","display_name":"Write","input":{"file_path":"/tmp/x/hello.txt","content":"hi"},"description":"hello.txt","permission_suggestions":[{"type":"setMode","mode":"acceptEdits","destination":"session"}],"tool_use_id":"toolu_017CJpdFdGNHs9bD4GmqY2U6"}}""";
+    public const string PermissionRequestBash = """{"type":"control_request","request_id":"r2","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"rm a.txt"},"tool_use_id":"toolu_r2"}}""";
+    public const string PermissionCancel = """{"type":"control_cancel_request","request_id":"r2"}""";
 }
