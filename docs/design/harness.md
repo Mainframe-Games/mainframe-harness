@@ -134,10 +134,14 @@ UI; they are not considered because the point is to run on the engine.
   view, and the waiting output lands when it is scrolled back to the end (replacing the RML resets RmlUi's scroll, so
   streaming lays the new content out and scrolls inside the same frame, before it is drawn).
 - **Permissions:** the session's permission mode is chosen in the composer (passed as `--permission-mode`). Prompts that
-  still need an answer come through `--permission-prompt-tool`, pointed at a small MCP server the harness hosts, and
-  show as an Allow / Deny card in the transcript. The builder confirms this flag's current behaviour first.
-  MVP: a denied tool shows an **Allow and continue** bar instead, which adds the tool to `--allowedTools` and resumes
-  the session; the MCP prompt tool is later.
+  still need an answer come through `--permission-prompt-tool stdio`, no MCP server: the CLI writes a
+  `control_request` (subtype `can_use_tool`: `tool_name`, `input`, `description`, `permission_suggestions`,
+  `tool_use_id`) and waits; the harness answers with a `control_response` whose `response` is
+  `{"behavior":"allow","updatedInput":…}` (plus `updatedPermissions`, the suggestions sent back, for **Always**) or
+  `{"behavior":"deny","message":…}` (plus `"interrupt":true` when Stop is pressed). Meanwhile the session is NeedsYou,
+  the bar above the composer shows the first pending call, and typed messages queue. A `control_cancel_request` drops
+  a pending one. A tool denied outright (listed in the result's `permission_denials`) still shows **Allow and
+  continue**, which adds it to `--allowedTools` and resumes the session.
 - **Attachments:** files dropped on the window from Finder, and an image pasted into the composer (written to a PNG in
   the temporary folder), show as thumbnails above the input, each with a remove button. Their absolute paths go with
   the next message, on their own lines; Claude Code reads them from there, as it does with a path dropped on a

@@ -69,7 +69,7 @@ internal sealed partial class HarnessUi
         });
         on("send", _ =>
         {
-            if (_current?.Active is { State: SessionState.Working } s) s.Interrupt();
+            if (_current?.Active is { InTurn: true } s) s.Interrupt();
             else SendComposer();
         });
         on("allow-tools", _ =>
@@ -81,6 +81,9 @@ internal sealed partial class HarnessUi
             }
         });
         on("dismiss-permission", _ => SetHidden("permission-bar", true));
+        on("perm-allow", arg => AnswerPermission(arg, allow: true, always: false));
+        on("perm-always", arg => AnswerPermission(arg, allow: true, always: true));
+        on("perm-deny", arg => AnswerPermission(arg, allow: false, always: false));
         on("lightbox", arg =>
         {
             if (arg is null) return;
@@ -405,6 +408,14 @@ internal sealed partial class HarnessUi
     /// <summary>What the engine's image loader draws (stb plus SVG); anything else gets a named chip.</summary>
     private static bool IsImage(string path) => MessageImages.IsImage(path);
 
+    private void AnswerPermission(string? requestId, bool allow, bool always)
+    {
+        if (requestId is null || _current?.Active is not { } s)
+            return;
+        s.AnswerPermission(requestId, allow, always);
+        RenderSessions(force: true);
+    }
+
     private void SendComposer()
     {
         if (_current is not { } p)
@@ -427,7 +438,7 @@ internal sealed partial class HarnessUi
         }
 
         var session = p.Active ?? NewSession(p.Info.Path, null);
-        var queuing = session.State == SessionState.Working;
+        var queuing = session.InTurn;
         session.Send(WithAttachments(text, p));
         if (queuing)
             SetStatus("Queued: it sends when this turn ends.");
@@ -503,9 +514,22 @@ internal sealed partial class HarnessUi
                 ScrollToEnd(sameFrame: !force);
         }
 
-        var needs = active is { State: SessionState.NeedsYou, PendingPermissionTools.Count: > 0 };
+        var ask = active?.PendingPermissions.FirstOrDefault();
+        var needs = ask is not null || active is { State: SessionState.NeedsYou, PendingPermissionTools.Count: > 0 };
         SetHidden("permission-bar", !needs);
-        if (needs)
+        if (ask is not null)
+        {
+            var more = active!.PendingPermissions.Count > 1 ? $" (+{active.PendingPermissions.Count - 1} more)" : "";
+            SetRml("permission-bar",
+                $"{Markup.Icon("stop", "c-amber")}<div class=\"spacer\" style=\"margin-left: 8dp;\">Allow " +
+                $"<span class=\"mono\">{Markup.E(ToolSummaries.Describe(ask.ToolName, ask.Input))}</span>?{more}</div>" +
+                $"<div class=\"btn\" title=\"Deny this call\" {Markup.Act("perm-deny", ask.RequestId)}>Deny</div>" +
+                (ask.CanAlwaysAllow
+                    ? $"<div class=\"btn\" title=\"Allow, and stop asking for this in this session\" {Markup.Act("perm-always", ask.RequestId)}>Always</div>"
+                    : "") +
+                $"<div class=\"btn primary\" title=\"Allow this call\" {Markup.Act("perm-allow", ask.RequestId)}>{Markup.Icon("check")}Allow</div>");
+        }
+        else if (needs)
         {
             SetRml("permission-bar",
                 $"{Markup.Icon("stop", "c-amber")}<div class=\"spacer\" style=\"margin-left: 8dp;\">Claude Code was not allowed to use " +
@@ -515,7 +539,7 @@ internal sealed partial class HarnessUi
         }
 
         RenderAnswers(active);
-        var working = active?.State == SessionState.Working;
+        var working = active?.InTurn == true;
         SetRml("send", Markup.Icon(working ? "stop" : "send"));
         GetElementById("send")?.SetClass("danger", working);
         var info = new StringBuilder();

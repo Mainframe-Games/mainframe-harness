@@ -41,6 +41,7 @@ public sealed class ClaudeSession : IDisposable
     private bool hasUserTitle;
     private int contextWindow;
     private readonly List<string> queued = [];
+    private readonly List<PermissionRequestEvent> permissions = [];
 
     public ClaudeSession(ClaudeSessionOptions options)
     {
@@ -48,6 +49,7 @@ public sealed class ClaudeSession : IDisposable
         SessionId = options.ResumeSessionId;
         Model = options.Model;
         Queued = queued.AsReadOnly();
+        PendingPermissions = permissions.AsReadOnly();
     }
 
     public ClaudeSessionOptions Options => options;
@@ -65,6 +67,12 @@ public sealed class ClaudeSession : IDisposable
     public TokenUsage? Usage { get; private set; }
     public string Title { get; private set; } = "New session";
     public IReadOnlyList<string> PendingPermissionTools { get; private set; } = [];
+
+    /// <summary>Tool calls the CLI is waiting on an answer for (<see cref="AnswerPermission"/>); State is NeedsYou meanwhile.</summary>
+    public IReadOnlyList<PermissionRequestEvent> PendingPermissions { get; }
+
+    /// <summary>A turn is running: working, or paused on a permission prompt.</summary>
+    public bool InTurn => State == SessionState.Working || permissions.Count > 0;
 
     /// <summary>Messages typed while the turn was running; the next idle turn sends the first of them.</summary>
     public IReadOnlyList<string> Queued { get; }
@@ -127,7 +135,7 @@ public sealed class ClaudeSession : IDisposable
     /// <summary>Sends a message, or queues it when a turn is already running.</summary>
     public void Send(string text)
     {
-        if (State == SessionState.Working)
+        if (InTurn)
         {
             queued.Add(text);
             Version++;
@@ -165,9 +173,11 @@ public sealed class ClaudeSession : IDisposable
     /// <summary>Asks the CLI to stop the current turn (control_request interrupt); the turn's result brings the state back to Idle.</summary>
     public void Interrupt()
     {
-        if (process is not { HasExited: false } || State != SessionState.Working)
+        if (process is not { HasExited: false } || !InTurn)
             return;
         interrupting = true;
+        foreach (var r in permissions.ToList())
+            AnswerPermission(r.RequestId, allow: false);
         WriteLine("{\"type\":\"control_request\",\"request_id\":\"" + Guid.NewGuid().ToString("N") + "\",\"request\":{\"subtype\":\"interrupt\"}}");
     }
 
@@ -176,6 +186,23 @@ public sealed class ClaudeSession : IDisposable
     {
         options = newOptions;
         optionsChanged = true;
+    }
+
+    /// <summary>
+    /// Answers a pending permission prompt. <paramref name="always"/> also sends the CLI's own suggestion back (such as
+    /// "accept edits for this session"), so it stops asking. Unknown ids do nothing.
+    /// </summary>
+    public void AnswerPermission(string requestId, bool allow, bool always = false)
+    {
+        var index = permissions.FindIndex(r => r.RequestId == requestId);
+        if (index < 0)
+            return;
+        var request = permissions[index];
+        permissions.RemoveAt(index);
+        WriteLine(PermissionResponseLine(request, allow, always, interrupt: interrupting));
+        if (permissions.Count == 0 && State == SessionState.NeedsYou)
+            State = SessionState.Working;
+        Version++;
     }
 
     /// <summary>Allows the denied tools, restarts with --resume and asks Claude to continue.</summary>
@@ -252,10 +279,21 @@ public sealed class ClaudeSession : IDisposable
             case ResultEvent { IsError: false, NumTurns: 0 }:
                 break;
             case ResultEvent r:
+                permissions.Clear();
                 ApplyResult(r);
+                break;
+            case PermissionRequestEvent pr:
+                permissions.Add(pr);
+                State = SessionState.NeedsYou;
+                break;
+            case PermissionCancelEvent pc:
+                permissions.RemoveAll(r => r.RequestId == pc.RequestId);
+                if (permissions.Count == 0 && State == SessionState.NeedsYou)
+                    State = SessionState.Working;
                 break;
             case ProcessExitedEvent e when e.Source is null || e.Source == process:
                 process = null;
+                permissions.Clear();
                 if (e.ExitCode != 0 && !interrupting && State != SessionState.Exited)
                 {
                     State = SessionState.Error;
@@ -325,7 +363,9 @@ public sealed class ClaudeSession : IDisposable
 
     internal static List<string> BuildArgs(ClaudeSessionOptions o, string? sessionId)
     {
-        var args = new List<string> { "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose" };
+        // --permission-prompt-tool stdio: a tool that needs approval asks over stdout (control_request can_use_tool).
+        var args = new List<string> { "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+            "--permission-prompt-tool", "stdio" };
         if (o.PermissionMode is { Length: > 0 } mode)
             args.AddRange(["--permission-mode", mode]);
         if (o.AllowBypassPermissions)
@@ -354,6 +394,51 @@ public sealed class ClaudeSession : IDisposable
             w.WriteString("text", text);
             w.WriteEndObject();
             w.WriteEndArray();
+            w.WriteEndObject();
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(ms.ToArray());
+    }
+
+    internal static string PermissionResponseLine(PermissionRequestEvent request, bool allow, bool always, bool interrupt)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            w.WriteStartObject();
+            w.WriteString("type", "control_response");
+            w.WriteStartObject("response");
+            w.WriteString("subtype", "success");
+            w.WriteString("request_id", request.RequestId);
+            w.WriteStartObject("response");
+            if (allow)
+            {
+                w.WriteString("behavior", "allow");
+                w.WritePropertyName("updatedInput");
+                if (request.Input.ValueKind == JsonValueKind.Object)
+                    request.Input.WriteTo(w);
+                else
+                {
+                    w.WriteStartObject();
+                    w.WriteEndObject();
+                }
+
+                if (always && request.CanAlwaysAllow)
+                {
+                    w.WritePropertyName("updatedPermissions");
+                    request.Suggestions.WriteTo(w);
+                }
+            }
+            else
+            {
+                w.WriteString("behavior", "deny");
+                w.WriteString("message", "The user denied this tool call.");
+                if (interrupt)
+                    w.WriteBoolean("interrupt", true);
+            }
+
+            w.WriteEndObject();
             w.WriteEndObject();
             w.WriteEndObject();
         }
