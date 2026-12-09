@@ -128,6 +128,16 @@ internal sealed partial class HarnessUi
 
     private void RefreshGitView()
     {
+        if (_current is { IsGit: false })
+        {
+            SetRml("refs", "");
+            SetRml("cd-left", "");
+            SetRml("cd-right", "");
+            SetRml("graph", $"<div class=\"empty-title\">This folder is not a Git repository.</div>"
+                + $"<div class=\"row\" style=\"justify-content: center;\"><div class=\"btn\" {Markup.Act("git-init")}>{Markup.Icon("branch")}Initialize Git</div></div>");
+            return;
+        }
+
         if (_current is not { IsGit: true } p) return;
         _ui.Run(async () =>
         {
@@ -374,6 +384,31 @@ internal sealed partial class HarnessUi
         SetRml("cd-right", right.ToString());
     }
 
+    /// <summary>
+    /// Staging a file moves it to the other list and empties the diff the pane was showing: follow it across, and let
+    /// it go when it is gone (committed, discarded) rather than leaving the pane on "Loading diff…".
+    /// </summary>
+    private void FollowSelection(List<StatusEntry> staged, List<StatusEntry> unstaged)
+    {
+        if (_selectedChange is not { } sel)
+            return;
+        var here = sel.Staged ? staged : unstaged;
+        if (here.Any(e => e.Path == sel.Path))
+            return;
+        var other = sel.Staged ? unstaged : staged;
+        if (other.Any(e => e.Path == sel.Path))
+        {
+            _selectedChange = (sel.Path, !sel.Staged);
+            _selectedDiff = null;
+            LoadSelectedDiff();
+        }
+        else
+        {
+            _selectedChange = null;
+            _selectedDiff = null;
+        }
+    }
+
     /// <summary>The detail pane for the working tree: staged and unstaged files on the left, the selected diff on the right.</summary>
     private void RenderWorkingTree()
     {
@@ -386,6 +421,7 @@ internal sealed partial class HarnessUi
 
         var staged = s.Entries.Where(e => e.IsStaged).ToList();
         var unstaged = s.Entries.Where(e => e.IsUnstaged || e.IsUntracked).ToList();
+        FollowSelection(staged, unstaged);
         var left = new StringBuilder();
         if (staged.Count > 0)
         {

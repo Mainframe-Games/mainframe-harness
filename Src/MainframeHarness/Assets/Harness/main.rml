@@ -112,6 +112,7 @@
         <div class="btn" data-action="git-fetch" title="Fetch all remotes"><img class="ic" src="icons/fetch.svg"/>Fetch</div>
         <div class="btn" data-action="git-pull" title="Pull (rebase, autostash)"><img class="ic" src="icons/pull.svg"/>Pull</div>
         <div class="btn" data-action="push" title="Push the current branch"><img class="ic" src="icons/push.svg"/>Push</div>
+        <div class="btn" data-action="open-pr" title="Open the pull request, or create one (gh pr create --fill)"><img class="ic" src="icons/pr.svg"/>PR</div>
         <div class="btn" data-action="git-new-branch" title="New branch"><img class="ic" src="icons/branch.svg"/>Branch</div>
         <div class="btn" data-action="git-new-worktree" title="New worktree"><img class="ic" src="icons/worktree.svg"/>Worktree</div>
         <div class="btn" data-action="git-stash" title="Stash changes"><img class="ic" src="icons/stash.svg"/>Stash</div>
@@ -132,8 +133,6 @@
       <div id="commit-box" class="row">
         <input id="commit-msg" class="text spacer" type="text" placeholder="Commit message"/>
         <div class="btn primary" data-action="commit" title="Commit the staged changes"><img class="ic" src="icons/commit.svg"/>Commit</div>
-        <div class="btn" data-action="push" title="Push the current branch"><img class="ic" src="icons/push.svg"/>Push</div>
-        <div class="btn" data-action="open-pr" title="Open a pull request (gh pr create --fill)"><img class="ic" src="icons/pr.svg"/>PR</div>
       </div>
     </div>
   </div>

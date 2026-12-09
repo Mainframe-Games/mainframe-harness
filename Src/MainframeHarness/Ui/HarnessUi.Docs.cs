@@ -159,6 +159,8 @@ internal sealed partial class HarnessUi
         var p = _current;
         var sb = new StringBuilder();
         var wf = p?.Workflow;
+        if (p is not null)
+            AppendPullRequest(sb, p);
         if (p is null || wf is null)
         {
             sb.Append("<div class=\"dim\" style=\"line-height: 1.5;\">This project has no <span class=\"mono\">.agents/workflow.md</span>, so there is no workflow stage or gates to show.</div>");
@@ -177,7 +179,6 @@ internal sealed partial class HarnessUi
 
         sb.Append("</div>");
 
-        AppendPullRequest(sb, p);
         sb.Append("<div class=\"label\" style=\"margin-top: 12dp;\">GATES · click to run</div>");
         foreach (var gate in wf.Gates)
             sb.Append($"<div class=\"gate row\" {Markup.Act("run-gate", gate)}>{Markup.Icon("play", "ic-sm c-green")}<div style=\"margin-left: 8dp;\" class=\"ellipsis\">{Markup.E(gate)}</div></div>");

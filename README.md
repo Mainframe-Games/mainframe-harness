@@ -62,8 +62,9 @@ PR and a Finder window. The harness puts all of that behind one project list:
 ### Session
 
 The **Session** tab is the context of the Claude Code session you are talking to: the model, permission mode and cost,
-how full its context window is, the working directory, the subagents and background tasks running right now, the skills
-it has used this session, the memory files it loaded, and any MCP server that failed or needs authorizing. It is read
+how full its context window is, the working directory, the subagents running right now, the shells it sent to the
+background, the skills it has used this session, the memory files it loaded, and any MCP server that failed or needs
+authorizing. It is read
 from the session's own output — `system/init` and each turn's result — so it costs nothing and needs no polling.
 
 ### Git
@@ -71,12 +72,13 @@ from the session's own output — `system/init` and each turn's result — so it
 ![Git view: refs and worktrees, the commit graph, commit detail and diff](docs/images/git-view.png)
 
 - **Working tree:** the **Uncommitted changes** row at the top of the graph holds the staged and unstaged files, the
-  diff with per-hunk stage and unstage, discard (asks first), and the commit bar: commit, push, open or create the PR.
+  diff with per-hunk stage and unstage, discard (asks first), and the commit bar. Push and PR are in the toolbar, so
+  they work on a clean tree too.
 - **Git view:** the commit graph with lanes and ref labels; branches with ahead/behind (check out, delete); worktrees
   with **VS Code / Claude / Terminal** buttons and the Claude session running in each; remotes, tags, stashes (apply,
   pop, drop) and submodules; the selected commit's message, files and diff, with **Ask Claude**, **Open on GitHub** and
   **New branch here**.
-- Fetch, pull (rebase, autostash), push, new branch, new worktree, stash. Everything destructive confirms first.
+- Fetch, pull (rebase, autostash), push, open or create the PR, new branch, new worktree, stash. Everything destructive confirms first.
 
 ### Terminal
 

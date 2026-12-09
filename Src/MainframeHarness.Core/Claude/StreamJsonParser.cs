@@ -24,23 +24,27 @@ public sealed record SessionContext(
 public sealed record SystemInitEvent(string? SessionId, string? Model, SessionContext Context) : ClaudeEvent;
 
 /// <summary>An assistant message (the CLI sends one event per content block, all with the same message id).</summary>
-public sealed record AssistantEvent(string? MessageId, string? Model, IReadOnlyList<ContentBlock> Blocks, bool IsMeta, bool IsSidechain) : ClaudeEvent;
+public sealed record AssistantEvent(string? MessageId, string? Model, IReadOnlyList<ContentBlock> Blocks, bool IsMeta, bool IsSidechain,
+    TokenUsage? Usage = null) : ClaudeEvent;
 
 /// <summary>A user message: tool results in a live stream, user text in a stored file.</summary>
 public sealed record UserEvent(IReadOnlyList<ContentBlock> Blocks, bool IsMeta, bool IsSidechain) : ClaudeEvent;
 
 public sealed record PermissionDenial(string ToolName, string? ToolUseId);
 
-/// <summary>The tokens a turn used, and the model's context window; <see cref="ContextWindow"/> is 0 when unknown.</summary>
-public sealed record ResultUsage(long Input, long Output, long CacheRead, long CacheCreation, int ContextWindow)
+/// <summary>
+/// Tokens, and the model's context window (0 when unknown). On an assistant message these are that one request's;
+/// on a result they are the whole turn's API calls added up, which is why the context gauge reads the assistant's.
+/// </summary>
+public sealed record TokenUsage(long Input, long Output, long CacheRead, long CacheCreation, int ContextWindow)
 {
-    /// <summary>What the next turn starts with: everything the model read, cached or not.</summary>
+    /// <summary>What the model read for this request: fresh input plus everything it got from the cache.</summary>
     public long ContextTokens => Input + CacheRead + CacheCreation;
 }
 
 /// <summary>The end of a turn. <paramref name="Usage"/> is null when the line carried no usage.</summary>
 public sealed record ResultEvent(bool IsError, long DurationMs, decimal TotalCostUsd, string? SessionId, string? Text,
-    IReadOnlyList<PermissionDenial> PermissionDenials, ResultUsage? Usage = null) : ClaudeEvent;
+    IReadOnlyList<PermissionDenial> PermissionDenials, TokenUsage? Usage = null) : ClaudeEvent;
 
 /// <summary>Raised by the session itself when the child process ends; not a CLI event.</summary>
 internal sealed record ProcessExitedEvent(object? Source, int ExitCode, string StderrTail) : ClaudeEvent;
@@ -63,7 +67,7 @@ public static class StreamJsonParser
                 "system" => Str(root, "subtype") == "init"
                     ? new SystemInitEvent(Str(root, "session_id"), Str(root, "model"), ParseContext(root)) : null,
                 "assistant" => Message(root, out var m, out var blocks)
-                    ? new AssistantEvent(Str(m, "id"), Str(m, "model"), blocks, Flag(root, "isMeta"), Sidechain(root)) : null,
+                    ? new AssistantEvent(Str(m, "id"), Str(m, "model"), blocks, Flag(root, "isMeta"), Sidechain(root), Tokens(m, 0)) : null,
                 "user" => Message(root, out _, out var blocks)
                     ? new UserEvent(blocks, Flag(root, "isMeta"), Sidechain(root)) : null,
                 "result" => ParseResult(root),
@@ -135,15 +139,21 @@ public static class StreamJsonParser
             ParseUsage(root));
     }
 
-    private static ResultUsage? ParseUsage(JsonElement root)
+    private static TokenUsage? ParseUsage(JsonElement root)
     {
-        if (!root.TryGetProperty("usage", out var u) || u.ValueKind != JsonValueKind.Object)
-            return null;
         var window = 0;
         if (root.TryGetProperty("modelUsage", out var models) && models.ValueKind == JsonValueKind.Object)
             foreach (var m in models.EnumerateObject())
                 window = Math.Max(window, (int)Num(m.Value, "contextWindow"));
-        return new ResultUsage(Num(u, "input_tokens"), Num(u, "output_tokens"), Num(u, "cache_read_input_tokens"),
+        return Tokens(root, window);
+    }
+
+    /// <summary>The "usage" object of an element, if it has one.</summary>
+    private static TokenUsage? Tokens(JsonElement e, int window)
+    {
+        if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("usage", out var u) || u.ValueKind != JsonValueKind.Object)
+            return null;
+        return new TokenUsage(Num(u, "input_tokens"), Num(u, "output_tokens"), Num(u, "cache_read_input_tokens"),
             Num(u, "cache_creation_input_tokens"), window);
     }
 

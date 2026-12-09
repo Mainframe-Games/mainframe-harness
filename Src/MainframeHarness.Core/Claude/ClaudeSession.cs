@@ -39,6 +39,7 @@ public sealed class ClaudeSession : IDisposable
     private bool interrupting;
     private bool optionsChanged;
     private bool hasUserTitle;
+    private int contextWindow;
 
     public ClaudeSession(ClaudeSessionOptions options)
     {
@@ -55,8 +56,11 @@ public sealed class ClaudeSession : IDisposable
     /// <summary>What the CLI loaded for this session; null until the first turn sends system/init.</summary>
     public SessionContext? Context { get; private set; }
 
-    /// <summary>The last turn's token usage; null until a result carries one, and never cleared by one that does not.</summary>
-    public ResultUsage? Usage { get; private set; }
+    /// <summary>
+    /// What the newest request read, with the context window from the newest result. Null until a message carries
+    /// usage, and never cleared by one that does not.
+    /// </summary>
+    public TokenUsage? Usage { get; private set; }
     public string Title { get; private set; } = "New session";
     public IReadOnlyList<string> PendingPermissionTools { get; private set; } = [];
     public decimal TotalCostUsd => costBase + processCost;
@@ -203,6 +207,8 @@ public sealed class ClaudeSession : IDisposable
             case AssistantEvent a:
                 if (a.Model is not null)
                     Model = a.Model;
+                if (a is { IsSidechain: false, Usage: { } used })
+                    Usage = used with { ContextWindow = contextWindow };
                 transcript.Apply(a);
                 break;
             case UserEvent u:
@@ -228,7 +234,12 @@ public sealed class ClaudeSession : IDisposable
     {
         SessionId = r.SessionId ?? SessionId;
         processCost = r.TotalCostUsd;
-        Usage = r.Usage ?? Usage;
+        // A result's usage is the turn added up; keep its context window, not its token counts.
+        if (r.Usage is { ContextWindow: > 0 } ru)
+        {
+            contextWindow = ru.ContextWindow;
+            Usage = (Usage ?? ru) with { ContextWindow = contextWindow };
+        }
         var text = $"{r.DurationMs / 1000.0:0.0}s · ${r.TotalCostUsd:0.####}";
         transcript.Add(TranscriptKind.Result, text);
         if (interrupting)

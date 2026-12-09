@@ -21,7 +21,17 @@ public class SessionTests
         Assert.Equal("acceptEdits", s.Context!.PermissionMode);
         Assert.Equal(["ponytail", "superpowers:brainstorming"], s.Context.Skills);
         Assert.Equal(200000, s.Usage!.ContextWindow);
-        Assert.Equal(29096, s.Usage.ContextTokens);
+    }
+
+    [Fact]
+    public void ContextTokensComeFromTheLastAssistantMessage()
+    {
+        // A result's usage is the whole turn added up, so it over-counts a turn that made several API calls.
+        // What the context gauge needs is the newest request: that is the assistant message's own usage.
+        var s = Feed(Fixtures.FullInit, Fixtures.TextWithUsage, Fixtures.ResultUsageLine);
+        s.DrainChanges();
+        Assert.Equal(29096, s.Usage!.ContextTokens);
+        Assert.Equal(200000, s.Usage.ContextWindow);
     }
 
     [Fact]

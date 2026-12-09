@@ -66,7 +66,8 @@ It has failed, even if it works, if:
   and the plan, and the composer: model, permission mode, attached files, the dictation button and send.
 - **Side panel (right):** four tabs.
   - **Session:** what the live session runs with — model, permission mode, cost, how full its context window is, and
-    the working directory — and what it is doing: running subagents and background tasks, the skills it has used, the
+    the working directory — and what it is doing: running subagents, the shells it sent to the background (that call
+    returns the moment the shell starts, so the list is what was started, not what is still going), the skills it used, the
     memory files it loaded, and any MCP server that did not connect. It reads the session's own `system/init` and turn
     results; nothing here is polled.
   - **Docs:** the pinned project docs, rendered.
@@ -80,7 +81,7 @@ It has failed, even if it works, if:
 
 ![Git view](../images/harness-git.png)
 
-- **Toolbar:** Fetch, Pull, Push, Branch, Worktree, Stash, GitHub, Terminal; **‹ Harness** goes back.
+- **Toolbar:** Fetch, Pull, Push, PR, Branch, Worktree, Stash, GitHub, Terminal; **‹ Harness** goes back.
 - **Refs (left):** local branches with ahead/behind, worktrees (path, the Claude session running there, and VS Code /
   Claude / Terminal buttons, + for a new one), remotes, tags, stashes, submodules.
 - **Graph (centre):** one coloured lane per branch, joining its base at the fork; ref labels on commits; the working

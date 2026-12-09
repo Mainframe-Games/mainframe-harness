@@ -77,9 +77,9 @@ public class ParserAndSummaryTests
     {
         var u = Assert.IsType<ResultEvent>(StreamJsonParser.Parse(Fixtures.ResultUsageLine)).Usage;
         Assert.NotNull(u);
-        Assert.Equal(29096, u.ContextTokens);
+        Assert.Equal(120020, u.ContextTokens);
         Assert.Equal(200000, u.ContextWindow);
-        Assert.Equal(177, u.Output);
+        Assert.Equal(900, u.Output);
         Assert.Equal(0, Assert.IsType<ResultEvent>(StreamJsonParser.Parse(Fixtures.ResultNoWindow)).Usage!.ContextWindow);
         Assert.Null(Assert.IsType<ResultEvent>(StreamJsonParser.Parse(Fixtures.ResultOk)).Usage);
     }

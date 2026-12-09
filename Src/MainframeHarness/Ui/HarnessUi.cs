@@ -116,7 +116,6 @@ internal sealed partial class HarnessUi : UiDocument
         On("side-tab", arg => { _sideTab = arg ?? "session"; ApplyViewState(); });
         On("show-git-view", _ =>
         {
-            if (_current is { IsGit: false }) { SetStatus("Not a Git repository: use Initialize Git in the Git panel."); return; }
             _gitViewOpen = true;
             ApplyViewState();
             RefreshGitView();

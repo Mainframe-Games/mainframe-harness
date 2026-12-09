@@ -28,6 +28,7 @@ internal sealed partial class HarnessUi
         var sb = new StringBuilder();
         AppendSessionHeader(sb, s);
         AppendRunning(sb, s);
+        AppendBackground(sb, s);
         AppendSkillsUsed(sb, s);
         AppendMemory(sb, s);
         AppendMcp(sb, s);
@@ -61,17 +62,29 @@ internal sealed partial class HarnessUi
 
     private void AppendRunning(StringBuilder sb, ClaudeSession s)
     {
-        var running = s.Items.Where(i => i.Kind == TranscriptKind.Tool && i.ToolStatus == ToolStatus.Running
-            && (i.Background || i.ToolName is "Task" or "Agent" or "Skill")).ToList();
+        var running = s.Items.Where(i => i is { Kind: TranscriptKind.Tool, ToolStatus: ToolStatus.Running, Background: false }
+            && i.ToolName is "Task" or "Agent" or "Skill").ToList();
         if (running.Count == 0)
             return;
         sb.Append($"<div class=\"label\" style=\"margin-top: 12dp;\">RUNNING · {running.Count}</div>");
         foreach (var item in running.AsEnumerable().Reverse().Take(8))
-        {
-            var what = item.Background ? "background" : item.ToolName ?? "";
             sb.Append($"<div class=\"tool row\">{Markup.Pending}<div class=\"spacer ellipsis\" style=\"margin-left: 8dp;\">")
-              .Append($"<b>{Markup.E(what)}</b> {Markup.E(Markup.Trim(ToolArg(item), 60))}</div></div>");
-        }
+              .Append($"<b>{Markup.E(item.ToolName ?? "")}</b> {Markup.E(Markup.Trim(ToolArg(item), 60))}</div></div>");
+    }
+
+    /// <summary>
+    /// Shells the model sent to the background. Their tool call returns as soon as the shell starts, so the transcript
+    /// cannot say whether one is still going: this lists what was started, not what is still running.
+    /// </summary>
+    private static void AppendBackground(StringBuilder sb, ClaudeSession s)
+    {
+        var started = s.Items.Where(i => i is { Kind: TranscriptKind.Tool, Background: true }).ToList();
+        if (started.Count == 0)
+            return;
+        sb.Append($"<div class=\"label\" style=\"margin-top: 12dp;\">BACKGROUND · {started.Count} started</div>");
+        foreach (var item in started.AsEnumerable().Reverse().Take(6))
+            sb.Append($"<div class=\"tool row\">{Markup.Icon("terminal", "ic-sm")}")
+              .Append($"<div class=\"spacer ellipsis\" style=\"margin-left: 8dp;\">{Markup.E(Markup.Trim(ToolArg(item), 60))}</div></div>");
     }
 
     private void AppendSkillsUsed(StringBuilder sb, ClaudeSession s)
@@ -101,8 +114,25 @@ internal sealed partial class HarnessUi
         }
     }
 
+    private string _memoryRml = "";
+    private string _memoryKey = "";
+    private DateTime _memoryTime;
+
+    /// <summary>
+    /// The memory block costs a directory listing per path, and the panel is rebuilt every frame: cache it, and only
+    /// look at the disk again when the project or its memory paths change, or every few seconds.
+    /// </summary>
     private void AppendMemory(StringBuilder sb, ClaudeSession s)
     {
+        var key = (_current?.Info.Path ?? "") + "\n" + string.Join('\n', s.Context?.MemoryPaths ?? []);
+        if (key == _memoryKey && (DateTime.UtcNow - _memoryTime).TotalSeconds < 5)
+        {
+            sb.Append(_memoryRml);
+            return;
+        }
+
+        _memoryKey = key;
+        _memoryTime = DateTime.UtcNow;
         var rows = new StringBuilder();
         if (_current is { } p)
             foreach (var name in (string[])["AGENTS.md", "CLAUDE.md"])
@@ -120,8 +150,8 @@ internal sealed partial class HarnessUi
                 .Append($"<div class=\"dim small\" style=\"flex: 0 0 auto; margin-left: 8dp;\">{count} {(count == 1 ? "file" : "files")}</div></div>");
         }
 
-        if (rows.Length > 0)
-            sb.Append("<div class=\"label\" style=\"margin-top: 12dp;\">MEMORY</div>").Append(rows);
+        _memoryRml = rows.Length > 0 ? "<div class=\"label\" style=\"margin-top: 12dp;\">MEMORY</div>" + rows : "";
+        sb.Append(_memoryRml);
     }
 
     private static void AppendMcp(StringBuilder sb, ClaudeSession s)
