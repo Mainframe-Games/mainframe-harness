@@ -69,6 +69,12 @@ public sealed class HarnessSettings
     /// <summary>The model id the CLI last reported for each choice ("" = default, "opus", …), so the picker can name it.</summary>
     public Dictionary<string, string> ResolvedModels { get; set; } = [];
     public string? Model { get; set; }
+
+    /// <summary>
+    /// The skills the CLI last reported. A session only names them once it starts, so they are kept here for the "/"
+    /// menu to offer before the first message of the day.
+    /// </summary>
+    public List<string> Skills { get; set; } = [];
     public int WindowWidth { get; set; } = 1280;
     public int WindowHeight { get; set; } = 800;
     /// <summary>Project path to the Claude session ids open in it.</summary>

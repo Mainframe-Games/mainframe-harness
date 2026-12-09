@@ -12,6 +12,19 @@ public class SessionTests
         return s;
     }
 
+    // A fake claude that ignores the CLI's arguments and stays alive and silent until stdin closes. /bin/cat is not
+    // one: it rejects -p and exits at once, and that exit holds the queue.
+    private static readonly string SilentClaude = WriteSilentClaude();
+
+    private static string WriteSilentClaude()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "mfharness-silent-claude.sh");
+        File.WriteAllText(path, "#!/bin/sh\nexec cat >/dev/null\n");
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return path;
+    }
+
     [Fact]
     public void ContextAndUsageSurviveTheTurn()
     {
@@ -69,8 +82,8 @@ public class SessionTests
     [Fact]
     public void MessagesTypedWhileWorkingAreQueued()
     {
-        // /bin/cat keeps the "process" alive and silent, so the session stays Working without a real CLI.
-        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = "/bin/cat", WorkingDirectory = "/tmp" });
+        // SilentClaude keeps the "process" alive and silent, so the session stays Working without a real CLI.
+        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = SilentClaude, WorkingDirectory = "/tmp" });
         s.Send("first");
         Assert.Equal(SessionState.Working, s.State);
         s.Send("second");
@@ -86,7 +99,7 @@ public class SessionTests
     [Fact]
     public void AQueueIsHeldWhenTheTurnEndsNeedingYou()
     {
-        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = "/bin/cat", WorkingDirectory = "/tmp" });
+        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = SilentClaude, WorkingDirectory = "/tmp" });
         s.Send("first");
         s.Send("second");
         s.HandleLine(Fixtures.ResultDenied);
@@ -104,7 +117,7 @@ public class SessionTests
     [Fact]
     public void AQueuedMessageCanBeDropped()
     {
-        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = "/bin/cat", WorkingDirectory = "/tmp" });
+        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = SilentClaude, WorkingDirectory = "/tmp" });
         s.Send("first");
         s.Send("second");
         s.Unqueue(0);
@@ -226,7 +239,7 @@ public class SessionTests
     {
         var o = new ClaudeSessionOptions { PermissionMode = "plan", Model = "haiku", AllowedTools = ["Edit", "Bash(git *)"] };
         Assert.Equal(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-            "--permission-prompt-tool", "stdio", "--permission-mode", "plan",
+            "--permission-prompt-tool", "stdio", "--chrome", "--permission-mode", "plan",
             "--model", "haiku", "--resume", "abc", "--allowedTools", "Edit,Bash(git *)"], ClaudeSession.BuildArgs(o, "abc"));
         using var doc = System.Text.Json.JsonDocument.Parse(ClaudeSession.UserLine("a\"b"));
         Assert.Equal("a\"b", doc.RootElement.GetProperty("message").GetProperty("content")[0].GetProperty("text").GetString());

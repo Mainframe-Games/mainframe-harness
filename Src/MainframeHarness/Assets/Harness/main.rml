@@ -10,6 +10,7 @@
     <div class="brand">Mainframe Harness</div>
     <input id="jump" class="text" type="text" placeholder="Jump to project, doc or just recipe (Cmd+K)"/>
     <div class="spacer"></div>
+    <div id="usage" class="row" data-action="refresh-usage" title="Claude usage limits"></div>
     <div id="topbar-status" class="dim small"></div>
     <div class="btn icon-only" data-action="settings" title="Settings (Cmd+,)"><img class="ic" src="icons/settings.svg"/></div>
   </div>
@@ -50,12 +51,14 @@
       <div id="doc-view" class="hidden"></div>
 
       <div id="transcript-wrap"><div id="transcript"></div></div>
+      <textarea id="transcript-text" class="hidden"></textarea>
       <div id="permission-bar" class="row hidden"></div>
       <div id="answer-bar" class="row hidden"></div>
 
       <div id="composer-wrap">
         <div id="composer" class="col">
-          <div id="composer-queue" class="row hidden"></div>
+          <div id="slash-menu" class="hidden"></div>
+      <div id="composer-queue" class="row hidden"></div>
           <div id="composer-files" class="row hidden"></div>
           <textarea id="composer-input" placeholder="Message Claude Code. Enter sends, Shift+Enter is a new line, hold Option+Space to dictate. Drop files or paste an image to attach."></textarea>
           <div class="row">

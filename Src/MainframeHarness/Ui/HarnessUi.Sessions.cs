@@ -1,5 +1,6 @@
 using System.Text;
 using MainframeEngine;
+using MainframeEngine.UI.Rml;
 using MainframeHarness.Core.Claude;
 using MainframeHarness.Core.Docs;
 using MainframeHarness.Core.Process;
@@ -84,6 +85,16 @@ internal sealed partial class HarnessUi
         on("perm-allow", arg => AnswerPermission(arg, allow: true, always: false));
         on("perm-always", arg => AnswerPermission(arg, allow: true, always: true));
         on("perm-deny", arg => AnswerPermission(arg, allow: false, always: false));
+        on("select-text", _ => ShowSelectText(!_selectText));
+        on("slash-pick", arg =>
+        {
+            if (arg is null || GetElementById("composer-input") is not { } input) return;
+            input.Value = "/" + arg + " ";
+            input.Focus();
+            _slash = [];
+            _slashPick = 0;
+            SetHidden("slash-menu", true);
+        });
         on("lightbox", arg =>
         {
             if (arg is null) return;
@@ -343,6 +354,83 @@ internal sealed partial class HarnessUi
     /// Buttons for the answers the last message offers, so a question can be clicked rather than typed. The -p CLI has
     /// no tool for asking one, so the options are read out of the message itself (see <see cref="AnswerOptions"/>).
     /// </summary>
+    private bool _selectText;
+    private long _selectTextVersion = -1;
+
+    /// <summary>
+    /// The copy view: RmlUi can only select text inside a text box, so Select text swaps the transcript for one
+    /// holding the same conversation as plain text. It is a snapshot; sending a message closes it.
+    /// </summary>
+    private void ShowSelectText(bool show)
+    {
+        _selectText = show && _current?.Active is { Items.Count: > 0 };
+        _selectTextVersion = -1;
+        RenderSelectText(_current?.Active);
+        ApplyViewState();
+        if (_selectText)
+            GetElementById("transcript-text")?.Focus();
+        RenderSessionTabs(_current);
+    }
+
+    /// <summary>Keeps the copy view on the conversation; only a changed turn rewrites it, which drops the selection.</summary>
+    private void RenderSelectText(ClaudeSession? active)
+    {
+        if (!_selectText || active is null || active.Version == _selectTextVersion)
+            return;
+        _selectTextVersion = active.Version;
+        if (GetElementById("transcript-text") is { } box)
+            box.Value = TranscriptText.Plain(active.Items);
+    }
+
+    private List<string> _slash = [];
+    private int _slashPick;
+
+    /// <summary>
+    /// The "/" menu: the skills this project's CLI reported, filtered by what has been typed. Claude Code names its
+    /// skills in system/init, so the list is kept in settings for the menu to work before a session has started.
+    /// </summary>
+    private void RenderSlashMenu()
+    {
+        var typed = GetElementById("composer-input")?.Value ?? "";
+        _slash = Commands(typed);
+        SetHidden("slash-menu", _slash.Count == 0);
+        if (_slash.Count == 0)
+            return;
+        _slashPick = Math.Clamp(_slashPick, 0, _slash.Count - 1);
+        var sb = new StringBuilder();
+        for (var i = 0; i < _slash.Count; i++)
+            sb.Append($"<div class=\"row{(i == _slashPick ? " sel" : "")}\" {Markup.Act("slash-pick", _slash[i])}>")
+              .Append($"<div class=\"cmd mono\">/{Markup.E(_slash[i])}</div></div>");
+        SetRml("slash-menu", sb.ToString());
+    }
+
+    /// <summary>Matches for a line that is still only a command: "/" and a name, with no argument typed yet.</summary>
+    private List<string> Commands(string typed)
+    {
+        if (!typed.StartsWith('/') || typed.Contains(' ', StringComparison.Ordinal) || typed.Contains('\n', StringComparison.Ordinal))
+            return [];
+        var prefix = typed[1..];
+        var all = _current?.Active?.Context?.Skills is { Count: > 0 } live ? live : _settings.Skills;
+        return [.. all.Where(n => n.Contains(prefix, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(n => n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? 0 : 1, Comparer<int>.Default)
+            .ThenBy(n => n, StringComparer.OrdinalIgnoreCase).Take(8)];
+    }
+
+    /// <summary>Moves the highlight, or completes it. True when the menu took the key.</summary>
+    private bool OnSlashKey(RmlKey key)
+    {
+        if (_slash.Count == 0)
+            return false;
+        switch (key)
+        {
+            case RmlKey.Down: _slashPick = (_slashPick + 1) % _slash.Count; RenderSlashMenu(); return true;
+            case RmlKey.Up: _slashPick = (_slashPick + _slash.Count - 1) % _slash.Count; RenderSlashMenu(); return true;
+            case RmlKey.Tab or RmlKey.Return or RmlKey.NumpadEnter: _actions["slash-pick"](_slash[_slashPick]); return true;
+            case RmlKey.Escape: _slash = []; SetHidden("slash-menu", true); return true;
+            default: return false;
+        }
+    }
+
     private ClaudeSession? _answersSession;
     private long _answersVersion = -1;
 
@@ -443,6 +531,9 @@ internal sealed partial class HarnessUi
         if (queuing)
             SetStatus("Queued: it sends when this turn ends.");
         p.Attachments.Clear();
+        _slash = [];
+        _slashPick = 0;
+        SetHidden("slash-menu", true);
         RenderAttachments();
         if (input is not null) input.Value = "";
         CloseDoc();
@@ -494,6 +585,7 @@ internal sealed partial class HarnessUi
         RenderSessionTabs(p);
         RenderAttachments();
         RenderQueued(active);
+        RenderSelectText(active);
         RenderSessionPanel();
 
         // Replacing the transcript's RML puts RmlUi's scroll back at the top, so a reader who scrolled up is left
@@ -538,6 +630,13 @@ internal sealed partial class HarnessUi
                 $"<div class=\"btn primary\" {Markup.Act("allow-tools")}>{Markup.Icon("check")}Allow and continue</div>");
         }
 
+        // The CLI names its skills once a session starts; keep them for the "/" menu to use next time.
+        if (active?.Context?.Skills is { Count: > 0 } skills && !skills.SequenceEqual(_settings.Skills))
+        {
+            _settings.Skills = [.. skills];
+            SaveSettings();
+        }
+
         RenderAnswers(active);
         var working = active?.InTurn == true;
         SetRml("send", Markup.Icon(working ? "stop" : "send"));
@@ -579,6 +678,9 @@ internal sealed partial class HarnessUi
             }
 
             sb.Append($"<div class=\"stab row\" title=\"New Claude Code session\" {Markup.Act("session-new")}>{Markup.Icon("plus", "ic-sm")}</div>");
+            if (p.Active is { Items.Count: > 0 })
+                sb.Append("<div class=\"spacer\"></div>")
+                  .Append($"<div class=\"stab row{(_selectText ? " sel" : "")}\" title=\"This conversation as plain text to select and copy (Shift+Cmd+C)\" {Markup.Act("select-text")}><div>{(_selectText ? "Done" : "Select text")}</div></div>");
         }
 
         SetRml("session-tabs", sb.ToString());
@@ -628,7 +730,7 @@ internal sealed partial class HarnessUi
             switch (item.Kind)
             {
                 case TranscriptKind.User:
-                    sb.Append($"<div class=\"msg-user\">{Markup.E(item.Text)}");
+                    sb.Append($"<div class=\"msg-user\">{MarkdownToRml.Convert(item.Text)}");
                     AppendShots(sb, MessageImages.From(item.Text));
                     sb.Append("</div>");
                     break;
