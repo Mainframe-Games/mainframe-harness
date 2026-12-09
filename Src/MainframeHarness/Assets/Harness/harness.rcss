@@ -144,6 +144,8 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 #composer-files { flex-wrap: wrap; padding-bottom: 6dp; }
 #composer-queue { flex-wrap: wrap; padding-bottom: 6dp; }
 #composer-queue .att { border-color: #1d4ed8; }
+#composer-queue .att.held { border-color: #f59e0b; }
+#composer-queue .name { max-width: 420dp; }
 .att { display: flex; flex-direction: row; align-items: center; flex: 0 0 auto; margin: 0dp 6dp 6dp 0dp; padding: 4dp; border: 1dp #343947; border-radius: 8dp; background-color: #1e2128; }
 .att img.thumb { height: 64dp; max-width: 160dp; flex: 0 0 auto; }
 .att .name { padding: 0dp 6dp; max-width: 150dp; font-size: 12dp; color: #c9cedb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

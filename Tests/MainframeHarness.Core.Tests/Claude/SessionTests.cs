@@ -84,6 +84,24 @@ public class SessionTests
     }
 
     [Fact]
+    public void AQueueIsHeldWhenTheTurnEndsNeedingYou()
+    {
+        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = "/bin/cat", WorkingDirectory = "/tmp" });
+        s.Send("first");
+        s.Send("second");
+        s.HandleLine(Fixtures.ResultDenied);
+        s.DrainChanges();
+        Assert.Equal(SessionState.NeedsYou, s.State);
+        Assert.Equal(["second"], s.Queued);
+        Assert.True(s.QueueHeld);
+
+        // A later clean turn must not fire it behind the user's back.
+        s.HandleLine(Fixtures.ResultOk);
+        s.DrainChanges();
+        Assert.Equal(["second"], s.Queued);
+    }
+
+    [Fact]
     public void AQueuedMessageCanBeDropped()
     {
         using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = "/bin/cat", WorkingDirectory = "/tmp" });

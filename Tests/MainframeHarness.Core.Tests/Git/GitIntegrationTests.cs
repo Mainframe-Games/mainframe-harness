@@ -48,9 +48,10 @@ public class GitIntegrationTests
         File.WriteAllBytes(Path.Combine(repo.Path, "a.png"), [.. first, 9, 9]);
 
         var outPath = Path.Combine(Path.GetTempPath(), "mfh-blob-" + Guid.NewGuid().ToString("N")[..8]);
-        Assert.True(await repo.Git.SaveBlobAsync("HEAD:a.png", outPath));
+        Assert.Null(await repo.Git.SaveBlobAsync("HEAD:a.png", outPath));
         Assert.Equal(first, File.ReadAllBytes(outPath));
-        Assert.False(await repo.Git.SaveBlobAsync("HEAD:nope.png", outPath + "2"));
+        Assert.NotNull(await repo.Git.SaveBlobAsync("HEAD:nope.png", outPath + "2"));
+        Assert.False(File.Exists(outPath + "2"));
         File.Delete(outPath);
     }
 

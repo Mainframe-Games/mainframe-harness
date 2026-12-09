@@ -383,9 +383,11 @@ internal sealed partial class HarnessUi
         {
             var file = d.Files[_gvFile];
             if (_current is { } p && IsImage(file.Path))
-                AppendImageDiff(right, file.Status == 'A' ? null : BlobPath(p, $"{c.Sha}^:{file.OldPath ?? file.Path}"),
-                    file.Status == 'D' ? null : BlobPath(p, $"{c.Sha}:{file.Path}"), file.Status);
-            else
+                AppendImageDiff(right,
+                    file.Status == 'A' ? default : Picture(p, $"{c.Sha}^:{file.OldPath ?? file.Path}", null),
+                    file.Status == 'D' ? default : Picture(p, $"{c.Sha}:{file.Path}", null), file.Status);
+            // An SVG is text as well as a picture: keep the diff that can be read.
+            if (_current is null || !IsImage(file.Path) || !file.IsBinary && file.Hunks.Count > 0 && !IsLfsPointer(file))
                 AppendDiff(right, file, staged: false, maxLines: 600, hunkButtons: false);
         }
 
@@ -450,17 +452,26 @@ internal sealed partial class HarnessUi
         SetRml("cd-left", left.ToString());
 
         var right = new StringBuilder();
-        if (_selectedChange is { } sel && _current is { } p && IsImage(sel.Path))
+        if (_selectedChange is { } sel && _current is { } p)
         {
-            // Unstaged compares the index with the file on disk; staged compares HEAD with the index.
-            var working = Path.Combine(p.Info.Path, sel.Path);
-            var before = BlobPath(p, (sel.Staged ? "HEAD:" : ":") + sel.Path);
-            var after = sel.Staged ? BlobPath(p, ":" + sel.Path) : File.Exists(working) ? working : null;
             var entry = s.Entries.FirstOrDefault(e => e.Path == sel.Path);
-            AppendImageDiff(right, before, after, entry?.IsUntracked == true ? 'A' : (sel.Staged ? entry?.Index : entry?.WorkTree) ?? 'M');
+            if (IsImage(sel.Path))
+            {
+                // Unstaged compares the index with the file on disk; staged compares HEAD with the index. A rename is
+                // only in HEAD under the name it had there.
+                var code = entry is null ? 'M' : StatusCode(entry, sel.Staged);
+                var head = "HEAD:" + (entry?.OrigPath ?? sel.Path);
+                var working = Path.Combine(p.Info.Path, sel.Path);
+                var before = code == 'A' ? default : Picture(p, sel.Staged ? head : ":" + sel.Path, null);
+                var after = code == 'D' ? default
+                    : sel.Staged ? Picture(p, ":" + sel.Path, null)
+                    : File.Exists(working) ? Picture(p, null, working) : default;
+                AppendImageDiff(right, before, after, code);
+            }
+
+            if (!IsImage(sel.Path) || _selectedDiff is { IsBinary: false, Hunks.Count: > 0 } && !IsLfsPointer(_selectedDiff))
+                AppendDiff(right, _selectedDiff, sel.Staged, maxLines: 600, hunkButtons: true);
         }
-        else if (_selectedChange is { } pick)
-            AppendDiff(right, _selectedDiff, pick.Staged, maxLines: 600, hunkButtons: true);
         else
             right.Append("<div class=\"dim\">Pick a file to see its diff.</div>");
         SetRml("cd-right", right.ToString());

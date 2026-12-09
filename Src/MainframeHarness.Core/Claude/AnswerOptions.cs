@@ -20,25 +20,44 @@ public static partial class AnswerOptions
         if (!question.Contains('?', StringComparison.Ordinal))
             return [];
 
-        var options = new List<string>();
-        foreach (var line in lines)
+        // A bulleted list is only a menu when the question asks for a choice. Most messages that end in a question are
+        // a summary of what changed followed by "shall I commit?", and their headings are not answers.
+        if (AsksForAChoice(question))
         {
-            if (ListedBoldLabel().Match(line) is not { Success: true } m)
-                continue;
-            var label = Clean(m.Groups[1].Value);
-            if (label.Length > 0 && !options.Contains(label, StringComparer.OrdinalIgnoreCase))
-                options.Add(label);
+            var options = new List<string>();
+            var fenced = false;
+            foreach (var line in lines)
+            {
+                if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
+                {
+                    fenced = !fenced;
+                    continue;
+                }
+
+                if (fenced || ListedBoldLabel().Match(line) is not { Success: true } m)
+                    continue;
+                var label = Clean(m.Groups[1].Value);
+                if (label.Length > 0 && !options.Contains(label, StringComparer.OrdinalIgnoreCase))
+                    options.Add(label);
+            }
+
+            if (options.Count is >= 2 and <= MaxOptions)
+                return options;
         }
 
-        if (options.Count >= 2)
-            return options.Take(MaxOptions).ToList();
         return IsClosed(question) ? ["Yes", "No"] : [];
     }
+
+    /// <summary>"Which one?", "Choose a path", "Which do you prefer?" — a question that wants one of several answers.</summary>
+    private static bool AsksForAChoice(string question) =>
+        Choosing.Any(word => question.Contains(word, StringComparison.OrdinalIgnoreCase));
+
+    private static readonly string[] Choosing = ["which", "choose", "option", "prefer", "pick one", "pick which"];
 
     /// <summary>A label loses its trailing colon, its parenthetical aside ("A (my pick)") and its code ticks.</summary>
     private static string Clean(string label)
     {
-        label = label.Replace("`", "", StringComparison.Ordinal).Trim().TrimEnd(':', '.', '—', '-').Trim();
+        label = label.Replace("`", "", StringComparison.Ordinal).Trim('*', ' ').TrimEnd(':', '.', '—', '-').Trim();
         return Parenthetical().Replace(label, "").Trim();
     }
 
@@ -50,6 +69,9 @@ public static partial class AnswerOptions
         if (cut >= 0)
             start = start[..cut];
         if (start.Length > 80)
+            return false;
+        // "Commit this or wait?" takes neither yes nor no.
+        if (start.Contains(" or ", StringComparison.OrdinalIgnoreCase))
             return false;
         var first = start.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
         return Auxiliaries.Contains(first.Trim(',', '.', '*', '"'));

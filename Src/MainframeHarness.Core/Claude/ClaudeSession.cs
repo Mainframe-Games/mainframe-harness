@@ -47,6 +47,7 @@ public sealed class ClaudeSession : IDisposable
         this.options = options;
         SessionId = options.ResumeSessionId;
         Model = options.Model;
+        Queued = queued.AsReadOnly();
     }
 
     public ClaudeSessionOptions Options => options;
@@ -66,7 +67,13 @@ public sealed class ClaudeSession : IDisposable
     public IReadOnlyList<string> PendingPermissionTools { get; private set; } = [];
 
     /// <summary>Messages typed while the turn was running; the next idle turn sends the first of them.</summary>
-    public IReadOnlyList<string> Queued => queued;
+    public IReadOnlyList<string> Queued { get; }
+
+    /// <summary>
+    /// The turn ended needing you, or the process stopped, with messages still queued: they are not sent on their own
+    /// after that, because by then they may answer a question that is no longer the one on the table.
+    /// </summary>
+    public bool QueueHeld { get; private set; }
 
     /// <summary>When the running turn was sent, so the UI can show how long it has been going; null between turns.</summary>
     public DateTimeOffset? TurnStarted { get; private set; }
@@ -136,6 +143,7 @@ public sealed class ClaudeSession : IDisposable
 
         PendingPermissionTools = [];
         interrupting = false;
+        QueueHeld = false;
         TurnStarted = DateTimeOffset.UtcNow;
         State = SessionState.Working;
         Version++;
@@ -255,6 +263,8 @@ public sealed class ClaudeSession : IDisposable
                 }
                 else
                     State = SessionState.Exited;
+                if (queued.Count > 0)
+                    QueueHeld = true;
                 break;
         }
     }
@@ -288,10 +298,18 @@ public sealed class ClaudeSession : IDisposable
         SendQueued();
     }
 
-    /// <summary>The turn ended cleanly: send the message that was waiting, if any.</summary>
+    /// <summary>The turn ended cleanly: send the message that was waiting, if any; otherwise hold the queue.</summary>
     private void SendQueued()
     {
-        if (State != SessionState.Idle || queued.Count == 0)
+        if (queued.Count == 0)
+            return;
+        if (State != SessionState.Idle)
+        {
+            QueueHeld = true;
+            return;
+        }
+
+        if (QueueHeld)
             return;
         var next = queued[0];
         queued.RemoveAt(0);

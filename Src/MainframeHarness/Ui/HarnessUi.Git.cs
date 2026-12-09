@@ -129,8 +129,7 @@ internal sealed partial class HarnessUi
 
     private void AppendChange(StringBuilder sb, StatusEntry e, bool staged)
     {
-        var code = staged ? e.Index : e.IsUntracked ? 'A' : e.WorkTree;
-        if (e.IsConflicted) code = 'U';
+        var code = StatusCode(e, staged);
         var color = code switch { 'A' => "c-green", 'D' => "c-red", 'U' => "c-pink", 'R' => "c-violet", _ => "c-amber" };
         var key = (staged ? "S:" : "W:") + e.Path;
         var isSel = _selectedChange is { } sel && sel.Path == e.Path && sel.Staged == staged;
@@ -147,47 +146,98 @@ internal sealed partial class HarnessUi
         sb.Append("</div>");
     }
 
-    // One extracted blob per revision+path. Both grow with the session; the files are small and live in the temp dir.
+    // Extracted pictures, named by their content so a changed file never shows a stale one (RmlUi caches textures by
+    // path). Keys are cleared for the index and HEAD whenever git status moves; a commit's blobs never change.
     private readonly Dictionary<string, string> _blobs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _blobErrors = new(StringComparer.Ordinal);
     private readonly HashSet<string> _blobsLoading = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// A real file for one revision of a path ("HEAD:a.png", ":a.png" for the index), extracted in the background.
-    /// Null while it is still coming, and after a failure. Git applies its filters, so an LFS pointer arrives as the
-    /// image it stands for.
-    /// </summary>
-    private string? BlobPath(ProjectState p, string revPath)
+    /// <summary>Anything read from the index, HEAD or the working tree is stale once the status changes.</summary>
+    private void ForgetWorkingPictures()
     {
-        var key = p.Info.Path + "\n" + revPath;
-        if (_blobs.TryGetValue(key, out var cached))
-            return cached.Length == 0 ? null : cached;
+        foreach (var key in _blobs.Keys.Concat(_blobErrors.Keys).Where(IsMutable).ToList())
+        {
+            _blobs.Remove(key);
+            _blobErrors.Remove(key);
+        }
+
+        static bool IsMutable(string key) =>
+            key.Contains("\n:", StringComparison.Ordinal) || key.Contains("\nHEAD:", StringComparison.Ordinal)
+            || key.Contains("\nfile:", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A picture for one side of a diff: a revision ("HEAD:a.png", ":a.png" for the index) or a file in the working
+    /// tree. Extracted in the background, with git's filters applied so an LFS pointer arrives as its image. Both
+    /// null while it is still coming.
+    /// </summary>
+    private (string? Path, string? Error) Picture(ProjectState p, string? revPath, string? filePath)
+    {
+        var source = revPath is not null ? revPath : "file:" + filePath;
+        var key = p.Info.Path + "\n" + source;
+        if (_blobs.TryGetValue(key, out var done))
+            return (done, null);
+        if (_blobErrors.TryGetValue(key, out var failed))
+            return (null, failed);
         if (!_blobsLoading.Add(key))
-            return null;
+            return (null, null);
+
         var dir = Path.Combine(Path.GetTempPath(), "mainframe-harness-blobs");
-        var name = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..16]
-            + Path.GetExtension(revPath);
-        var outPath = Path.Combine(dir, name);
-        try
+        var extension = Path.GetExtension(revPath ?? filePath ?? "");
+        _ui.Run<(string? Path, string? Error)>(async () =>
         {
             Directory.CreateDirectory(dir);
+            var staging = Path.Combine(dir, "incoming-" + Guid.NewGuid().ToString("N")[..8] + extension);
+            var why = revPath is not null
+                ? await p.Git.SaveBlobAsync(revPath, staging).ConfigureAwait(false)
+                : CopyLocal(filePath!, staging);
+            if (why is not null)
+                return (null, why);
+            // Name it by its content: a different image is a different file, so RmlUi cannot show the old texture.
+            var named = Path.Combine(dir, Hash(staging) + extension);
+            try
+            {
+                File.Move(staging, named, overwrite: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return (null, e.Message);
+            }
+
+            return (named, null);
+        }, r =>
+        {
+            _blobsLoading.Remove(key);
+            if (r.Path is not null)
+                _blobs[key] = r.Path;
+            else
+                _blobErrors[key] = r.Error ?? "could not read this version";
+            RenderChanges();
+        });
+        return (null, null);
+    }
+
+    private static string? CopyLocal(string from, string to)
+    {
+        try
+        {
+            File.Copy(from, to, overwrite: true);
+            return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _blobs[key] = "";
-            return null;
+            return e.Message;
         }
+    }
 
-        _ui.Run(() => p.Git.SaveBlobAsync(revPath, outPath), ok =>
-        {
-            _blobsLoading.Remove(key);
-            _blobs[key] = ok ? outPath : "";
-            RenderChanges();
-        });
-        return null;
+    private static string Hash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream))[..16];
     }
 
     /// <summary>Two pictures side by side instead of a diff no one can read: binary images, and LFS pointer text.</summary>
-    private static void AppendImageDiff(StringBuilder sb, string? before, string? after, char status)
+    private static void AppendImageDiff(StringBuilder sb, (string? Path, string? Error) before, (string? Path, string? Error) after, char status)
     {
         sb.Append("<div class=\"imgdiff row\">");
         AppendImageSide(sb, "BEFORE", before, status == 'A' ? "new file" : null);
@@ -195,11 +245,14 @@ internal sealed partial class HarnessUi
         sb.Append("</div>");
     }
 
-    private static void AppendImageSide(StringBuilder sb, string label, string? path, string? absent)
+    private static void AppendImageSide(StringBuilder sb, string label, (string? Path, string? Error) side, string? absent)
     {
+        var path = side.Path;
         sb.Append($"<div class=\"imgside\"><div class=\"label\">{label}</div>");
         if (absent is not null)
             sb.Append($"<div class=\"dim\">{absent}</div>");
+        else if (side.Error is { } error)
+            sb.Append($"<div class=\"dim\">{Markup.E(Markup.Trim(error, 160))}</div>");
         else if (path is null)
             sb.Append("<div class=\"dim\">Loading…</div>");
         else
@@ -207,6 +260,15 @@ internal sealed partial class HarnessUi
             sb.Append($"<img class=\"imgblob{(Path.GetExtension(path) == ".svg" ? " svg" : "")}\" src=\"{Markup.E(path)}\"/>");
         sb.Append("</div>");
     }
+
+    /// <summary>An LFS pointer is text, but its diff is three lines of hashes: the picture is the whole story.</summary>
+    private static bool IsLfsPointer(FileDiff? diff) =>
+        diff is not null && diff.Hunks.Any(h => h.Lines.Any(l =>
+            l.Text.StartsWith("version https://git-lfs.github.com/spec/v1", StringComparison.Ordinal)));
+
+    /// <summary>The letter git would print for an entry on the staged or the unstaged side.</summary>
+    private static char StatusCode(StatusEntry e, bool staged) =>
+        e.IsConflicted ? 'U' : staged ? e.Index : e.IsUntracked ? 'A' : e.WorkTree;
 
     private static void AppendDiff(StringBuilder sb, FileDiff? diff, bool staged, int maxLines, bool hunkButtons)
     {

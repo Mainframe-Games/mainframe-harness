@@ -46,6 +46,35 @@ public class AnswerOptionsTests
     public void ProseThatMerelyUsesBoldIsNotAMenu() =>
         Assert.Empty(AnswerOptions.From("**What you get.** A new tab.\n\n**The risk.** None.\n\nWhat shall we build next?"));
 
+    [Fact]
+    public void ASummaryThatHappensToBeBulletedIsNotAMenu()
+    {
+        // The commonest message Claude Code writes: a list of what changed, then "shall I commit?". Offering the
+        // section headings as answers would send one of them as a fresh instruction on a single click.
+        var text = """
+            - **Core** a new parser.
+            - **UI** a new bar.
+
+            Shall I commit it?
+            """;
+        Assert.Equal(["Yes", "No"], AnswerOptions.From(text));
+    }
+
+    [Fact]
+    public void AFencedBlockIsNotAMenu()
+    {
+        var text = "Here is the markdown:\n\n```markdown\n- **Alpha** one\n- **Beta** two\n```\n\nWhich one do you want?";
+        Assert.Empty(AnswerOptions.From(text));
+    }
+
+    [Fact]
+    public void AnAlternativeQuestionIsNotYesOrNo() =>
+        Assert.Empty(AnswerOptions.From("Should I commit this or wait for review?"));
+
+    [Fact]
+    public void BoldItalicLabelsKeepNoStrayAsterisk() =>
+        Assert.Equal(["A", "B"], AnswerOptions.From("- ***A*** one\n- ***B*** two\n\nWhich do you want?"));
+
     [Theory]
     [InlineData("Done. The tests pass.")]
     [InlineData("")]

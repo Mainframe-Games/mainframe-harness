@@ -84,8 +84,18 @@ internal sealed partial class HarnessUi
         on("answer", arg =>
         {
             if (arg is null) return;
-            if (GetElementById("composer-input") is { } input) input.Value = arg;
+            if (GetElementById("composer-input") is { } input)
+                input.Value = input.Value is { Length: > 0 } typed ? typed.TrimEnd() + "\n" + arg : arg;
             SendComposer();
+        });
+        on("requeue", arg =>
+        {
+            if (_current?.Active is not { } s || !int.TryParse(arg, out var i) || i >= s.Queued.Count) return;
+            var text = s.Queued[i];
+            s.Unqueue(i);
+            if (GetElementById("composer-input") is { } input)
+                input.Value = input.Value is { Length: > 0 } typed ? typed.TrimEnd() + "\n" + text : text;
+            RenderSessions(force: false);
         });
         on("unqueue", arg =>
         {
@@ -314,8 +324,16 @@ internal sealed partial class HarnessUi
     /// Buttons for the answers the last message offers, so a question can be clicked rather than typed. The -p CLI has
     /// no tool for asking one, so the options are read out of the message itself (see <see cref="AnswerOptions"/>).
     /// </summary>
+    private ClaudeSession? _answersSession;
+    private long _answersVersion = -1;
+
     private void RenderAnswers(ClaudeSession? session)
     {
+        if (session == _answersSession && session?.Version == _answersVersion)
+            return;
+        _answersSession = session;
+        _answersVersion = session?.Version ?? -1;
+
         var last = session is { State: SessionState.Idle } s ? s.Items.LastOrDefault(i => i.Kind != TranscriptKind.Result) : null;
         var options = last is { Kind: TranscriptKind.Assistant } ? AnswerOptions.From(last.Text) : [];
         SetHidden("answer-bar", options.Count == 0);
@@ -332,11 +350,20 @@ internal sealed partial class HarnessUi
     {
         var queued = session?.Queued ?? [];
         SetHidden("composer-queue", queued.Count == 0);
+        var held = session?.QueueHeld == true;
         var sb = new StringBuilder();
         for (var i = 0; i < queued.Count; i++)
-            sb.Append($"<div class=\"att\" title=\"{Markup.E(queued[i])}\"><div class=\"name\">{Markup.Icon("send", "ic-sm")}")
+        {
+            var index = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var title = held
+                ? "Not sent: the turn ended needing you. Click to put it back in the composer."
+                : queued[i];
+            sb.Append($"<div class=\"att{(held ? " held" : "")}\" title=\"{Markup.E(title)}\" {Markup.Act("requeue", index)}>")
+              .Append($"<div class=\"name\">{Markup.Icon(held ? "stop" : "send", "ic-sm")}")
               .Append($"{Markup.E(Markup.Trim(queued[i].Split('\n', 2)[0], 60))}</div>")
-              .Append($"<div class=\"x\" title=\"Drop this queued message\" {Markup.Act("unqueue", i.ToString(System.Globalization.CultureInfo.InvariantCulture))}>{Markup.Icon("x", "ic-sm")}</div></div>");
+              .Append($"<div class=\"x\" title=\"Drop this message\" {Markup.Act("unqueue", index)}>{Markup.Icon("x", "ic-sm")}</div></div>");
+        }
+
         SetRml("composer-queue", sb.ToString());
     }
 

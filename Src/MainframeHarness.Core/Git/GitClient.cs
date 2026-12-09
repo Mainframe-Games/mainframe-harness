@@ -26,30 +26,34 @@ public sealed class GitClient(string repoPath, ProcessRunner? runner = null)
 
     /// <summary>
     /// Writes one blob ("HEAD:a.png", ":a.png" for the index) to <paramref name="outPath"/> with the repository's
-    /// filters applied, so a Git LFS pointer arrives as the file it stands for. False when the blob does not exist.
+    /// filters applied, so a Git LFS pointer arrives as the file it stands for. Null on success, else git's reason.
     /// Bytes go through the raw stream: the text runner would mangle them.
     /// </summary>
-    public async Task<bool> SaveBlobAsync(string revPath, string outPath)
+    public async Task<string?> SaveBlobAsync(string revPath, string outPath)
     {
         var info = ProcessRunner.CreateStartInfo("git", ["cat-file", "--filters", revPath], RepoPath);
+        string why;
         try
         {
             using var process = System.Diagnostics.Process.Start(info);
             if (process is null)
-                return false;
+                return "git did not start";
+            // Read stderr while the bytes copy: the LFS smudge filter writes there, and a full pipe would hang git.
+            var stderr = process.StandardError.ReadToEndAsync();
             await using (var file = File.Create(outPath))
                 await process.StandardOutput.BaseStream.CopyToAsync(file).ConfigureAwait(false);
             await process.WaitForExitAsync().ConfigureAwait(false);
             if (process.ExitCode == 0)
-                return true;
+                return null;
+            why = (await stderr.ConfigureAwait(false)).Trim();
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
         {
-            return false;
+            why = e.Message;
         }
 
-        try { File.Delete(outPath); } catch (IOException) { }
-        return false;
+        try { File.Delete(outPath); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return why.Length > 0 ? why : $"git could not read {revPath}";
     }
 
     public async Task<GitStatus> StatusAsync() => GitParsers.ParseStatus(

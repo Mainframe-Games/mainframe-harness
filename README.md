@@ -78,7 +78,7 @@ from the session's own output — `system/init` and each turn's result — so it
 - **Working tree:** the **Uncommitted changes** row at the top of the graph holds the staged and unstaged files, the
   diff with per-hunk stage and unstage, discard (asks first), and the commit bar. Push and PR are in the toolbar, so
   they work on a clean tree too.
-- **Images diff as pictures:** a changed `.png`, `.jpg`, `.gif`, `.webp` or `.svg` shows before and after side by side
+- **Images diff as pictures:** a changed `.png`, `.jpg`, `.gif`, `.bmp`, `.tga` or `.svg` shows before and after side by side
   instead of "Binary file." Git LFS files work too — the harness asks git for the filtered blob, so a pointer arrives as
   the image it stands for.
 - **Git view:** the commit graph with lanes and ref labels; branches with ahead/behind (check out, delete); worktrees
