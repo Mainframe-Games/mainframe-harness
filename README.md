@@ -58,6 +58,10 @@ PR and a Finder window. The harness puts all of that behind one project list:
   resume, and open tabs come back after a restart.
 - **Dictation:** hold ⌥Space (or click the mic) to record; Whisper transcribes on the device and the text lands in the
   composer for review. It is never sent on its own.
+- **Type while it works:** a message sent mid-turn waits above the composer and goes the moment the turn ends. Drop it
+  with its ×.
+- **Answer by clicking:** when a reply ends in a question whose answers can be read off it — a list of bold labels, or a
+  short yes-or-no — the options appear as buttons above the composer. Anything else is typed, as before.
 
 ### Session
 
@@ -74,6 +78,9 @@ from the session's own output — `system/init` and each turn's result — so it
 - **Working tree:** the **Uncommitted changes** row at the top of the graph holds the staged and unstaged files, the
   diff with per-hunk stage and unstage, discard (asks first), and the commit bar. Push and PR are in the toolbar, so
   they work on a clean tree too.
+- **Images diff as pictures:** a changed `.png`, `.jpg`, `.gif`, `.webp` or `.svg` shows before and after side by side
+  instead of "Binary file." Git LFS files work too — the harness asks git for the filtered blob, so a pointer arrives as
+  the image it stands for.
 - **Git view:** the commit graph with lanes and ref labels; branches with ahead/behind (check out, delete); worktrees
   with **VS Code / Claude / Terminal** buttons and the Claude session running in each; remotes, tags, stashes (apply,
   pop, drop) and submodules; the selected commit's message, files and diff, with **Ask Claude**, **Open on GitHub** and
