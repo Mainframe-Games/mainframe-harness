@@ -45,6 +45,28 @@ public class SessionTests
     }
 
     [Fact]
+    public void ResumeIsAcknowledgedWithAResultThatIsNotATurn()
+    {
+        // --resume makes the CLI emit an empty result before the real turn; taking it for the end of the turn stops
+        // the working indicator dead and lets a queued message go early.
+        var s = Feed(Fixtures.ResultResumeAck);
+        s.DrainChanges();
+        Assert.Empty(s.Items);
+        Assert.Equal(SessionState.Idle, s.State);
+    }
+
+    [Fact]
+    public void AFailedResumeSaysWhyInsteadOfDyingQuietly()
+    {
+        // The CLI reports this one in "errors", not "result": without it the turn just stops with a 0s line.
+        var s = Feed(Fixtures.ResultResumeFailed);
+        s.DrainChanges();
+        var error = s.Items.Single(i => i.Kind == TranscriptKind.Error);
+        Assert.Equal("No conversation found with session ID: gone", error.Text);
+        Assert.Equal(SessionState.NeedsYou, s.State);
+    }
+
+    [Fact]
     public void MessagesTypedWhileWorkingAreQueued()
     {
         // /bin/cat keeps the "process" alive and silent, so the session stays Working without a real CLI.

@@ -67,6 +67,9 @@ public sealed class ClaudeSession : IDisposable
 
     /// <summary>Messages typed while the turn was running; the next idle turn sends the first of them.</summary>
     public IReadOnlyList<string> Queued => queued;
+
+    /// <summary>When the running turn was sent, so the UI can show how long it has been going; null between turns.</summary>
+    public DateTimeOffset? TurnStarted { get; private set; }
     public decimal TotalCostUsd => costBase + processCost;
     public long Version { get; private set; }
     public IReadOnlyList<TranscriptItem> Items => transcript.Items;
@@ -133,6 +136,7 @@ public sealed class ClaudeSession : IDisposable
 
         PendingPermissionTools = [];
         interrupting = false;
+        TurnStarted = DateTimeOffset.UtcNow;
         State = SessionState.Working;
         Version++;
         Start();
@@ -235,6 +239,10 @@ public sealed class ClaudeSession : IDisposable
             case UserEvent u:
                 transcript.Apply(u);
                 break;
+            // shortcut: an ack is told apart by num_turns 0 on a result that is not an error; upgrade if the CLI
+            // ever ends a real turn with no turns in it.
+            case ResultEvent { IsError: false, NumTurns: 0 }:
+                break;
             case ResultEvent r:
                 ApplyResult(r);
                 break;
@@ -261,8 +269,7 @@ public sealed class ClaudeSession : IDisposable
             contextWindow = ru.ContextWindow;
             Usage = (Usage ?? ru) with { ContextWindow = contextWindow };
         }
-        var text = $"{r.DurationMs / 1000.0:0.0}s · ${r.TotalCostUsd:0.####}";
-        transcript.Add(TranscriptKind.Result, text);
+        transcript.Add(TranscriptKind.Result, TurnSummary.Line(r.DurationMs, r.Usage, r.TotalCostUsd));
         if (interrupting)
         {
             interrupting = false;
@@ -273,8 +280,10 @@ public sealed class ClaudeSession : IDisposable
         }
 
         PendingPermissionTools = r.PermissionDenials.Select(d => d.ToolName).Distinct().ToList();
-        if (r.IsError && !string.IsNullOrWhiteSpace(r.Text))
-            transcript.Add(TranscriptKind.Error, r.Text!);
+        // A failed --resume says why in "errors" and leaves "result" empty; without this the turn stops with no reason.
+        var why = string.IsNullOrWhiteSpace(r.Text) ? string.Join('\n', r.Errors ?? []) : r.Text!;
+        if (r.IsError && why.Length > 0)
+            transcript.Add(TranscriptKind.Error, why);
         State = r.IsError || PendingPermissionTools.Count > 0 ? SessionState.NeedsYou : SessionState.Idle;
         SendQueued();
     }

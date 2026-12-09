@@ -22,6 +22,7 @@ internal sealed partial class HarnessUi
     private readonly HashSet<ClaudeSession> _sessionsWithSavedId = [];
     private ClaudeSession? _renderedSession;
     private long _renderedVersion = -1;
+    private int _renderedSecond = -1;
     private bool _pushToTalk;
 
     private void RegisterSessionActions(Action<string, Action<string?>> on)
@@ -447,10 +448,14 @@ internal sealed partial class HarnessUi
         // _scrollTranscript > 0 means the last render's jump to the end has not landed yet: the position measured
         // then is the top RmlUi reset to, not where the reader put it.
         var holding = _scrollTranscript == 0 && !force && scroll && active == _renderedSession && !TranscriptAtBottom();
-        if (!holding && (force || active != _renderedSession || active is not null && active.Version != _renderedVersion))
+        // The working line carries a clock, so a turn redraws once a second even when no event arrived.
+        var second = active is { State: SessionState.Working, TurnStarted: { } t } ? (int)(DateTimeOffset.UtcNow - t).TotalSeconds : -1;
+        if (!holding && (force || active != _renderedSession || second != _renderedSecond
+            || active is not null && active.Version != _renderedVersion))
         {
             _renderedSession = active;
             _renderedVersion = active?.Version ?? -1;
+            _renderedSecond = second;
             SetRml("transcript", active is null || active.Items.Count == 0 ? EmptySessionRml(p, active) : TranscriptRml(active));
             if (scroll)
                 ScrollToEnd(sameFrame: !force);
@@ -592,7 +597,7 @@ internal sealed partial class HarnessUi
 
         if (inTools) sb.Append("</div>");
         if (s.State == SessionState.Working)
-            sb.Append("<div class=\"msg-thinking\">Working…</div>");
+            sb.Append($"<div class=\"msg-thinking\">{WorkingLine(s)}</div>");
         sb.Append("<div id=\"transcript-end\"></div>");
         return sb.ToString();
     }
@@ -604,6 +609,36 @@ internal sealed partial class HarnessUi
         var name = item.ToolName ?? "";
         return name.Length > 0 && summary.StartsWith(name, StringComparison.Ordinal) ? summary[name.Length..].TrimStart() : summary;
     }
+
+    /// <summary>
+    /// What the turn is doing right now, instead of a bare "Working…": the tool it is waiting on, or whether it is
+    /// thinking or writing, and how long it has been at it.
+    /// </summary>
+    private static string WorkingLine(ClaudeSession s)
+    {
+        var clock = s.TurnStarted is { } started
+            ? $"<span class=\"dim\"> · {TurnSummary.Elapsed((long)(DateTimeOffset.UtcNow - started).TotalMilliseconds)}</span>"
+            : "";
+        if (s.Items.LastOrDefault(i => i is { Kind: TranscriptKind.Tool, ToolStatus: ToolStatus.Running }) is { } tool)
+            return $"{ToolVerb(tool)} <b>{Markup.E(tool.ToolName ?? "")}</b> {Markup.E(Markup.Trim(ToolArg(tool), 80))}{clock}";
+        return s.Items.LastOrDefault(i => i.Kind is TranscriptKind.Assistant or TranscriptKind.Thinking or TranscriptKind.User)?.Kind switch
+        {
+            TranscriptKind.Assistant => "Writing" + clock,
+            TranscriptKind.Thinking => "Thinking" + clock,
+            _ => "Working" + clock,
+        };
+    }
+
+    private static string ToolVerb(TranscriptItem tool) => tool.ToolName switch
+    {
+        "Bash" => tool.Background ? "Started" : "Running",
+        "Read" or "Glob" or "Grep" or "NotebookRead" => "Reading",
+        "Edit" or "MultiEdit" or "Write" or "NotebookEdit" => "Editing",
+        "WebFetch" or "WebSearch" => "Searching",
+        "Task" or "Agent" => "Waiting on",
+        "Skill" => "Using",
+        _ => "Calling",
+    };
 
     private static string ToolLine(TranscriptItem item) =>
         $"<b>{Markup.E(item.ToolName ?? "")}</b> {Markup.E(Markup.Trim(ToolArg(item), 140))}";
