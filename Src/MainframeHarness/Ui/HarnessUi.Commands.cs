@@ -54,6 +54,7 @@ internal sealed partial class HarnessUi
                 new("Docs Panel", "side-docs", "2"),
                 new("Workflow Panel", "side-flow", "3"),
                 MenuEntry.Separator,
+                new("Select Text in Transcript", "select-text", "c", CmdShift),
                 new("Choose Model…", "pick-model", "m", CmdShift),
                 new("Reset Panel Sizes", "reset-layout"),
             ]),
@@ -106,6 +107,17 @@ internal sealed partial class HarnessUi
             field.Focus();
             field.Value = text;
             SendKey(RmlKey.Return, RmlKeyModifiers.None, editCommand: false);
+        });
+        on("type-shift-enter", arg =>
+        {
+            if (arg?.Split('=', 2) is not [var id, var text] || GetElementById(id) is not { } field) return;
+            field.Focus();
+            if (Parent is UiLayer { Context: { } c })
+            {
+                c.ProcessTextInput(text);
+                SendKey(RmlKey.Return, RmlKeyModifiers.Shift, editCommand: false);
+                c.ProcessTextInput(text);
+            }
         });
         // The path a Finder drop takes, without a mouse.
         on("drop", arg => { if (arg is { Length: > 0 }) OnFilesDropped(new FilesDroppedEvent([arg], default)); });

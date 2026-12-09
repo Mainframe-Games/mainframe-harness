@@ -94,6 +94,7 @@ internal sealed partial class HarnessUi : UiDocument
         TickProjects();
         TickSessions();
         TickGit();
+        TickUsage();
         TickJust();
         TickDictation();
         TickTranscriptScroll();
@@ -114,6 +115,7 @@ internal sealed partial class HarnessUi : UiDocument
     {
         void On(string name, Action<string?> handler) => _actions[name] = handler;
         On("side-tab", arg => { _sideTab = arg ?? "session"; ApplyViewState(); });
+        On("refresh-usage", _ => _usageTime = default);
         On("show-git-view", _ =>
         {
             _gitViewOpen = true;
@@ -206,9 +208,19 @@ internal sealed partial class HarnessUi : UiDocument
             return;
         }
 
-        if (targetId == "composer-input" && key is RmlKey.Return or RmlKey.NumpadEnter && !shift)
+        if (targetId == "composer-input" && OnSlashKey(key))
         {
-            SendComposer();
+            e.StopPropagation();
+            return;
+        }
+
+        if (targetId == "composer-input" && key is RmlKey.Return or RmlKey.NumpadEnter)
+        {
+            // RmlUi's text widget makes a line break from a text-input event, which no keyboard sends for Return.
+            if (shift)
+                (Parent as UiLayer)?.Context?.ProcessTextInput("\n");
+            else
+                SendComposer();
             e.StopPropagation();
             return;
         }
@@ -242,7 +254,8 @@ internal sealed partial class HarnessUi : UiDocument
 
         if (key == RmlKey.Escape)
         {
-            if (_docOpen) CloseDoc();
+            if (_selectText) ShowSelectText(false);
+            else if (_docOpen) CloseDoc();
             else if (_gitViewOpen) { _gitViewOpen = false; ApplyViewState(); }
         }
     }
@@ -261,6 +274,9 @@ internal sealed partial class HarnessUi : UiDocument
     {
         switch (e.Target.Id)
         {
+            case "composer-input":
+                RenderSlashMenu();
+                break;
             case "workspace-select":
                 SwitchWorkspace(e.Target.Value ?? "");
                 break;
@@ -322,7 +338,8 @@ internal sealed partial class HarnessUi : UiDocument
         SetHidden("commit-box", !_gitViewOpen || _gvSelected != WorkingTree);
         SetHidden("doc-head", !_docOpen);
         SetHidden("doc-view", !_docOpen);
-        SetHidden("transcript-wrap", _docOpen);
+        SetHidden("transcript-wrap", _docOpen || _selectText);
+        SetHidden("transcript-text", _docOpen || !_selectText);
         var tabs = GetElementById("side-tabs");
         if (tabs is not null && tabs.IsValid)
         {
