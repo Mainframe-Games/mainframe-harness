@@ -226,7 +226,7 @@ public class SessionTests
     {
         var o = new ClaudeSessionOptions { PermissionMode = "plan", Model = "haiku", AllowedTools = ["Edit", "Bash(git *)"] };
         Assert.Equal(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-            "--permission-prompt-tool", "stdio", "--permission-mode", "plan",
+            "--permission-prompt-tool", "stdio", "--chrome", "--permission-mode", "plan",
             "--model", "haiku", "--resume", "abc", "--allowedTools", "Edit,Bash(git *)"], ClaudeSession.BuildArgs(o, "abc"));
         using var doc = System.Text.Json.JsonDocument.Parse(ClaudeSession.UserLine("a\"b"));
         Assert.Equal("a\"b", doc.RootElement.GetProperty("message").GetProperty("content")[0].GetProperty("text").GetString());

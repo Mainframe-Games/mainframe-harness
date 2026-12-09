@@ -365,7 +365,7 @@ public sealed class ClaudeSession : IDisposable
     {
         // --permission-prompt-tool stdio: a tool that needs approval asks over stdout (control_request can_use_tool).
         var args = new List<string> { "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-            "--permission-prompt-tool", "stdio" };
+            "--permission-prompt-tool", "stdio", "--chrome" };
         if (o.PermissionMode is { Length: > 0 } mode)
             args.AddRange(["--permission-mode", mode]);
         if (o.AllowBypassPermissions)
