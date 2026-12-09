@@ -45,6 +45,33 @@ public class SessionTests
     }
 
     [Fact]
+    public void MessagesTypedWhileWorkingAreQueued()
+    {
+        // /bin/cat keeps the "process" alive and silent, so the session stays Working without a real CLI.
+        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = "/bin/cat", WorkingDirectory = "/tmp" });
+        s.Send("first");
+        Assert.Equal(SessionState.Working, s.State);
+        s.Send("second");
+        s.Send("third");
+        Assert.Equal(["second", "third"], s.Queued);
+
+        s.HandleLine(Fixtures.ResultOk);
+        s.DrainChanges();
+        Assert.Equal(["third"], s.Queued);
+        Assert.Equal(SessionState.Working, s.State);
+    }
+
+    [Fact]
+    public void AQueuedMessageCanBeDropped()
+    {
+        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = "/bin/cat", WorkingDirectory = "/tmp" });
+        s.Send("first");
+        s.Send("second");
+        s.Unqueue(0);
+        Assert.Empty(s.Queued);
+    }
+
+    [Fact]
     public void ItemsOnlyChangeInDrain()
     {
         var s = Feed(Fixtures.Init, Fixtures.Text);

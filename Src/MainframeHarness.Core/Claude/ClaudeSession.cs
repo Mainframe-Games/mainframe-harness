@@ -40,6 +40,7 @@ public sealed class ClaudeSession : IDisposable
     private bool optionsChanged;
     private bool hasUserTitle;
     private int contextWindow;
+    private readonly List<string> queued = [];
 
     public ClaudeSession(ClaudeSessionOptions options)
     {
@@ -63,6 +64,9 @@ public sealed class ClaudeSession : IDisposable
     public TokenUsage? Usage { get; private set; }
     public string Title { get; private set; } = "New session";
     public IReadOnlyList<string> PendingPermissionTools { get; private set; } = [];
+
+    /// <summary>Messages typed while the turn was running; the next idle turn sends the first of them.</summary>
+    public IReadOnlyList<string> Queued => queued;
     public decimal TotalCostUsd => costBase + processCost;
     public long Version { get; private set; }
     public IReadOnlyList<TranscriptItem> Items => transcript.Items;
@@ -110,8 +114,16 @@ public sealed class ClaudeSession : IDisposable
         new Thread(() => ReadStderr(p)) { IsBackground = true, Name = "claude-stderr" }.Start();
     }
 
+    /// <summary>Sends a message, or queues it when a turn is already running.</summary>
     public void Send(string text)
     {
+        if (State == SessionState.Working)
+        {
+            queued.Add(text);
+            Version++;
+            return;
+        }
+
         transcript.Add(TranscriptKind.User, text);
         if (!hasUserTitle)
         {
@@ -127,6 +139,15 @@ public sealed class ClaudeSession : IDisposable
         if (process is null)
             return;
         WriteLine(UserLine(text));
+    }
+
+    /// <summary>Drops a queued message by index; out of range does nothing.</summary>
+    public void Unqueue(int index)
+    {
+        if (index < 0 || index >= queued.Count)
+            return;
+        queued.RemoveAt(index);
+        Version++;
     }
 
     /// <summary>Asks the CLI to stop the current turn (control_request interrupt); the turn's result brings the state back to Idle.</summary>
@@ -247,6 +268,7 @@ public sealed class ClaudeSession : IDisposable
             interrupting = false;
             PendingPermissionTools = [];
             State = SessionState.Idle;
+            SendQueued();
             return;
         }
 
@@ -254,6 +276,17 @@ public sealed class ClaudeSession : IDisposable
         if (r.IsError && !string.IsNullOrWhiteSpace(r.Text))
             transcript.Add(TranscriptKind.Error, r.Text!);
         State = r.IsError || PendingPermissionTools.Count > 0 ? SessionState.NeedsYou : SessionState.Idle;
+        SendQueued();
+    }
+
+    /// <summary>The turn ended cleanly: send the message that was waiting, if any.</summary>
+    private void SendQueued()
+    {
+        if (State != SessionState.Idle || queued.Count == 0)
+            return;
+        var next = queued[0];
+        queued.RemoveAt(0);
+        Send(next);
     }
 
     private void Fail(string message)

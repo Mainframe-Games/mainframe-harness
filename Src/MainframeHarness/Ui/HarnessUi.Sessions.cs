@@ -80,6 +80,14 @@ internal sealed partial class HarnessUi
             }
         });
         on("dismiss-permission", _ => SetHidden("permission-bar", true));
+        on("unqueue", arg =>
+        {
+            if (_current?.Active is { } s && int.TryParse(arg, out var i))
+            {
+                s.Unqueue(i);
+                RenderSessions(force: false);
+            }
+        });
         on("att-remove", arg =>
         {
             if (_current is { } p && int.TryParse(arg, out var i) && i >= 0 && i < p.Attachments.Count)
@@ -295,6 +303,19 @@ internal sealed partial class HarnessUi
     }
 
     /// <summary>The attached files above the composer: images as thumbnails, anything else as a named chip.</summary>
+    /// <summary>Messages typed mid-turn, waiting above the composer until the turn ends.</summary>
+    private void RenderQueued(ClaudeSession? session)
+    {
+        var queued = session?.Queued ?? [];
+        SetHidden("composer-queue", queued.Count == 0);
+        var sb = new StringBuilder();
+        for (var i = 0; i < queued.Count; i++)
+            sb.Append($"<div class=\"att\" title=\"{Markup.E(queued[i])}\"><div class=\"name\">{Markup.Icon("send", "ic-sm")}")
+              .Append($"{Markup.E(Markup.Trim(queued[i].Split('\n', 2)[0], 60))}</div>")
+              .Append($"<div class=\"x\" title=\"Drop this queued message\" {Markup.Act("unqueue", i.ToString(System.Globalization.CultureInfo.InvariantCulture))}>{Markup.Icon("x", "ic-sm")}</div></div>");
+        SetRml("composer-queue", sb.ToString());
+    }
+
     private void RenderAttachments()
     {
         var files = _current?.Attachments ?? [];
@@ -340,13 +361,10 @@ internal sealed partial class HarnessUi
         }
 
         var session = p.Active ?? NewSession(p.Info.Path, null);
-        if (session.State == SessionState.Working)
-        {
-            SetStatus("Claude is still working; stop it first or wait for the turn to end.");
-            return;
-        }
-
+        var queuing = session.State == SessionState.Working;
         session.Send(WithAttachments(text, p));
+        if (queuing)
+            SetStatus("Queued: it sends when this turn ends.");
         p.Attachments.Clear();
         RenderAttachments();
         if (input is not null) input.Value = "";
@@ -398,6 +416,7 @@ internal sealed partial class HarnessUi
         var active = p?.Active;
         RenderSessionTabs(p);
         RenderAttachments();
+        RenderQueued(active);
         RenderSessionPanel();
 
         // Replacing the transcript's RML puts RmlUi's scroll back at the top, so a reader who scrolled up is left

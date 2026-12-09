@@ -142,6 +142,8 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 /* The hint fades into the box; typed text keeps the normal colour. */
 #composer-input:placeholder-shown { color: #5b6170; }
 #composer-files { flex-wrap: wrap; padding-bottom: 6dp; }
+#composer-queue { flex-wrap: wrap; padding-bottom: 6dp; }
+#composer-queue .att { border-color: #1d4ed8; }
 .att { display: flex; flex-direction: row; align-items: center; flex: 0 0 auto; margin: 0dp 6dp 6dp 0dp; padding: 4dp; border: 1dp #343947; border-radius: 8dp; background-color: #1e2128; }
 .att img.thumb { height: 64dp; max-width: 160dp; flex: 0 0 auto; }
 .att .name { padding: 0dp 6dp; max-width: 150dp; font-size: 12dp; color: #c9cedb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -295,7 +297,7 @@ table.md-table thead td { font-weight: bold; }
 #term-capture { position: absolute; left: 0dp; bottom: 0dp; width: 1dp; height: 1dp; opacity: 0; }
 
 /* Last, and id-qualified: RmlUi has no !important, and id rules that set display would beat a bare class. */
-.hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #composer-files.hidden, #side-term.hidden, #model-menu.hidden, #workspace-menu.hidden, #settings-backdrop.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #side-docs.hidden, #side-flow.hidden, #side-session.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden { display: none; }
+.hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #composer-files.hidden, #composer-queue.hidden, #side-term.hidden, #model-menu.hidden, #workspace-menu.hidden, #settings-backdrop.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #side-docs.hidden, #side-flow.hidden, #side-session.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden { display: none; }
 .proj .pname { margin-right: 14dp; }
 .proj .dot { position: absolute; right: 10dp; top: 12dp; margin-left: 0dp; }
 .empty-title { display: block; padding: 40dp 0dp 16dp 0dp; text-align: center; color: #9aa1b0; font-size: 14dp; }
