@@ -83,6 +83,8 @@ internal sealed class TranscriptBuilder
                 item.ToolUseId = tu.Id;
                 item.ToolSummary = ToolSummaries.Describe(tu.Name, tu.Input);
                 item.ToolStatus = ToolStatus.Running;
+                item.Background = tu.Name == "Bash" && tu.Input.ValueKind == JsonValueKind.Object
+                    && tu.Input.TryGetProperty("run_in_background", out var bg) && bg.ValueKind == JsonValueKind.True;
                 if (tu.Id.Length > 0)
                     tools[tu.Id] = item;
                 return true;

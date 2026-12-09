@@ -16,7 +16,6 @@ internal sealed class ProjectState(ProjectInfo info)
     public GitStatus? Status { get; set; }
     public DateTime StatusTime { get; set; }
     public bool StatusLoading { get; set; }
-    public IReadOnlyList<Commit> Recent { get; set; } = [];
     public PullRequest? PullRequest { get; set; }
     public IReadOnlyList<CheckRun> Checks { get; set; } = [];
     public DateTime PrTime { get; set; }
