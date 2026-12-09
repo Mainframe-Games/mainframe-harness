@@ -16,6 +16,10 @@ public static partial class ThemeCss
 
     private const string Header = "/* Generated from harness.rcss: do not edit. Settings writes it when the theme changes. */\n";
 
+    /// RmlUi fails to load a style sheet holding no rules, and the default theme substitutes nothing, so the sheet
+    /// always ends with a rule. No document has a theme-none element, so it never applies to anything.
+    private const string NoRules = "theme-none { color: #ffffff; }\n";
+
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comment();
 
@@ -24,13 +28,14 @@ public static partial class ThemeCss
 
     /// <summary>
     /// The sheet for <paramref name="theme"/> over <paramref name="baseCss"/> (the text of <c>harness.rcss</c>).
-    /// A theme that replaces nothing, such as <see cref="Themes.Mainframe"/>, gives a sheet with no rules.
+    /// A theme that replaces nothing, such as <see cref="Themes.Mainframe"/>, gives a sheet whose one rule applies to
+    /// nothing: RmlUi fails to load a style sheet with no rules at all.
     /// </summary>
     public static string Generate(string baseCss, Theme theme)
     {
         var sb = new StringBuilder(Header);
         if (theme.Colors.Count == 0)
-            return sb.ToString();
+            return sb.Append(NoRules).ToString();
 
         // Comments are dropped first: one holding a brace would split a rule in two.
         var css = Comment().Replace(baseCss, "");
@@ -51,6 +56,6 @@ public static partial class ThemeCss
                 sb.Append(themed.Trim()).Append('\n');
         }
 
-        return sb.ToString();
+        return (sb.Length > Header.Length ? sb : sb.Append(NoRules)).ToString();
     }
 }

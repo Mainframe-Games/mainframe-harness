@@ -41,10 +41,21 @@ public class ThemeTests
     }
 
     [Fact]
-    public void TheDefaultThemeGeneratesNoRules()
+    public void TheDefaultThemeChangesNothingButStillHasARule()
     {
+        // RmlUi fails to load a style sheet with no rules, so the generated sheet is never only a comment.
         var css = ThemeCss.Generate(BaseCss(), Themes.Mainframe);
-        Assert.DoesNotContain("{", css, StringComparison.Ordinal);
+        Assert.Contains("theme-none {", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("body", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AThemeThatMatchesNoRuleStillHasARule()
+    {
+        var theme = new Theme("t", "T", "", new Dictionary<string, string>(StringComparer.Ordinal) { ["#abcdef"] = "#ff0000" });
+        var css = ThemeCss.Generate(".a { color: #2c3039; }", theme);
+        Assert.Contains("theme-none {", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(".a", css, StringComparison.Ordinal);
     }
 
     [Fact]
