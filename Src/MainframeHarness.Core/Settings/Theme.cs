@@ -58,8 +58,16 @@ public static class Themes
         "#0b4f4c", "#0b3f44", "#99f6e4", "#ccfbf1", "#ccfbf1", "#a5b4fc",
     ]);
 
+    public static Theme Cyberpunk { get; } = Of("cyberpunk", "Cyberpunk", "Black with a purple cast, neon magenta and cyan",
+    [
+        "#06060a", "#0a0a11", "#0d0d16", "#0f0f19", "#13131f", "#1c1c2d", "#2a2a42", "#35354f",
+        "#4e4e6e", "#5e5e82", "#727296", "#a0a0c4", "#d2d2ec", "#dadaf0", "#dedef2", "#ececff",
+        "#a21caf", "#c026d3", "#e879f9", "#22d3ee", "#67e8f9", "#f0abfc",
+        "#581c87", "#164e63", "#a5f3fc", "#f5d0fe", "#fae8ff", "#818cf8",
+    ]);
+
     /// <summary>The themes Settings offers, in the order it shows them.</summary>
-    public static IReadOnlyList<Theme> All { get; } = [Mainframe, Graphite, Orchid, Lagoon];
+    public static IReadOnlyList<Theme> All { get; } = [Mainframe, Graphite, Orchid, Lagoon, Cyberpunk];
 
     /// <summary>The theme an id names; <see cref="Mainframe"/> for an id no longer offered.</summary>
     public static Theme ById(string? id) =>
