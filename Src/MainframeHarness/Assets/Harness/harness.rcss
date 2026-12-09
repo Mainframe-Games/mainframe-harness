@@ -314,6 +314,13 @@ table.md-table thead td { font-weight: bold; }
 .split-h { height: 5dp; flex: 0 0 auto; cursor: row-resize; }
 .split-v:hover, .split-h:hover { background-color: #2563eb66; }
 #model-btn { font-size: 12dp; height: 26dp; line-height: 24dp; }
+#worktree-opt { margin-left: 8dp; margin-right: 2dp; }
+#session-info { margin-left: 8dp; }
+.wt-opt { cursor: pointer; font-size: 12dp; color: #9aa1b0; height: 26dp; align-items: center; }
+.wt-opt:hover { color: #e6e8ee; }
+.cbox { display: flex; width: 14dp; height: 14dp; border: 1dp #4b5263; border-radius: 3dp; background-color: #121418; margin-right: 6dp; align-items: center; justify-content: center; }
+.cbox.on { background-color: #3b82f6; border-color: #3b82f6; }
+.cbox img.ic-sm { width: 11dp; height: 11dp; image-color: #ffffff; }
 #workspace-menu { position: absolute; top: 84dp; left: 10dp; width: 220dp; z-index: 30; background-color: #1e2128; border: 1dp #343947; border-radius: 8dp; padding: 8dp 10dp; }
 #model-menu { position: absolute; bottom: 96dp; left: 400dp; width: 320dp; z-index: 30; background-color: #1e2128; border: 1dp #343947; border-radius: 8dp; padding: 8dp 10dp; }
 .mrow { padding: 6dp 8dp; border-radius: 6dp; cursor: pointer; }

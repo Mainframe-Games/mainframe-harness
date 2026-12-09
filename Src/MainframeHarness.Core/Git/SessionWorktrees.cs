@@ -54,7 +54,8 @@ public static class SessionWorktrees
         var commonDir = await git.CommonDirAsync().ConfigureAwait(false);
         if (commonDir is null)
             return (null, repo + " is not a git repository");
-        AddExclude(commonDir);
+        try { AddExclude(commonDir); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (null, e.Message); }
 
         var branches = (await git.BranchesAsync().ConfigureAwait(false)).Where(b => !b.IsRemote).Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
         var name = NewName(random, n => branches.Contains(BranchFor(n)) || Directory.Exists(PathFor(repo, n)));

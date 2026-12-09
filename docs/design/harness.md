@@ -127,6 +127,11 @@ UI; they are not considered because the point is to run on the engine.
 - **Projects:** scan `~/mainframe` (configurable roots) for folders with `.git`; pinned order and hidden projects in
   the user settings (`UserDataPaths`). Status refresh on file changes (the engine's `DebouncedFileWatcher`) and on
   window focus.
+- **Session worktrees:** an empty session in a Git project shows a Worktree box, ticked when another session is
+  already open in the main checkout. The first message then runs `git worktree add .claude/worktrees/<name> -b
+  claude/<name> HEAD` (`/.claude/worktrees/` goes in `.git/info/exclude`) and starts `claude` there. Closing the tab
+  removes the worktree and deletes the branch only when it has no changes and no commit that no other local or
+  remote-tracking branch holds (`Core/Git/SessionWorktrees`). Sessions started outside the harness are not counted.
 - **Claude sessions:** one `claude` process per open session, working directory = the project or worktree. The
   transcript is drawn from the stream events: messages, tool calls (collapsed, expandable), the plan, results.
   Session state (working / needs you / idle) comes from the events. Sessions survive an app restart through their

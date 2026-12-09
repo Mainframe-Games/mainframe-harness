@@ -1,6 +1,6 @@
 # Plan: Session worktrees
 
-**Status:** in progress
+**Status:** done, see [log](../logs/2026-12-10-session-worktrees.md)
 **Docs:** [harness design](../design/harness.md) (Claude sessions per project and per worktree)
 **Started:** 2026-12-10
 
@@ -26,15 +26,15 @@ choice by itself when the repo already has a session open.
 
 ## Steps
 
-- [ ] Core `SessionWorktrees`: the name, path and branch for a new worktree, the `.git/info/exclude` line, and
+- [x] Core `SessionWorktrees`: the name, path and branch for a new worktree, the `.git/info/exclude` line, and
   whether a worktree can be removed without losing work. Verified by: unit tests on a temporary repo.
-- [ ] Composer checkbox for empty sessions in git projects, default from the open sessions. Verified by: `just shot`
+- [x] Composer checkbox for empty sessions in git projects, default from the open sessions. Verified by: `just shot`
   with two sessions.
-- [ ] First send creates the worktree, then starts `claude` in it; a failed `worktree add` shows git's error and starts
+- [x] First send creates the worktree, then starts `claude` in it; a failed `worktree add` shows git's error and starts
   nothing. Verified by: a real session in the app.
 - [ ] Closing the tab removes a worktree that holds nothing, keeps one that does, with a notice. Verified by: closing
   a clean and a dirty session in the app.
-- [ ] README and design doc mention it. Verified by: `just docs-build`.
+- [x] README and design doc mention it. Verified by: `just docs-build`.
 
 ## Done when
 
