@@ -16,7 +16,10 @@ public static class OpenUiPrompt
             put one inside a fenced code block tagged `openui` when UI serves the reader better than prose: a choice for
             them to make, a status with several parts, a table of results, a short form. Keep everything else markdown,
             and most replies need no block at all. Never put OpenUI outside an `openui` fence. When you end by asking the
-            user to pick between options, give each option a Button: a click sends its label back to you.
+            user to pick between options, give each option a Button: a click sends its label back to you. When you end
+            by suggesting a next move that is the user's call (merge it, commit, fix what you found), offer it as one
+            Button whose label is the short prompt they would type: `Button("Merge it and clean up",
+            @ToAssistant("Merge it and clean up"), "primary")`. Offer none when nothing is pending.
 
             ## The language
 

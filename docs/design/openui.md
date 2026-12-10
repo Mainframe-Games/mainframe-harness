@@ -169,7 +169,8 @@ Core (`Tests/MainframeHarness.Core.Tests/OpenUi/`):
 - **Interaction fixtures.** The spec's level-2 `interactions.json` cases run too (`OuiInstanceTests.Fixture`), 10 of
   12: the two that need a tool to answer are listed in the test.
 - **The prompt** adds one rule after a real turn answered a choice in prose: when Claude ends on a choice, each
-  option is a Button.
+  option is a Button. A suggested next move ("merge it and clean up") is one Button too, labelled with the prompt
+  it sends; the answer bar's guessed buttons stay away from a reply that has its own.
 - **`--transcript <file.jsonl>`** opens a stored session file without starting `claude`, for the screenshots and
   `just screenshots`.
 
