@@ -64,3 +64,4 @@ just screenshots  # regenerate docs/images (README)
   `panel-size:sidebar=320`, `type-enter:<input id>=<text>` (a real Return keydown), `drop:<path>` (the Finder-drop
   path), `select-range:2-14` (highlights that slice of the transcript's text, no mouse), `robot:<mode>` (the working line's
   robot without a turn: `type`, `read`, `search`, `run`, `wait`, `think`). Use it for screenshots and checks.
+  `--sequence <n>` saves n frames in a row at a fixed 1/30 s and `--ui-scale <x>` scales the UI: `just robot-gifs`.
