@@ -116,6 +116,19 @@ public class SessionTests
     }
 
     [Fact]
+    public void BuildArgsGenerativeUi()
+    {
+        var prompt = OpenUiPrompt.Build(OuiLibrary.Harness);
+        var on = ClaudeSession.BuildArgs(new ClaudeSessionOptions { AppendSystemPrompt = prompt }, "s1");
+        var at = on.IndexOf("--append-system-prompt");
+        Assert.True(at >= 0);
+        Assert.Equal(prompt, on[at + 1]);
+        Assert.Contains("--resume", on); // a resumed session is told again
+
+        Assert.DoesNotContain("--append-system-prompt", ClaudeSession.BuildArgs(new ClaudeSessionOptions(), "s1"));
+    }
+
+    [Fact]
     public void OpenUiMessageQueuesMidTurn()
     {
         // A block's @ToAssistant goes the way a typed message does: queued while the turn runs (openui.md, rule 6).

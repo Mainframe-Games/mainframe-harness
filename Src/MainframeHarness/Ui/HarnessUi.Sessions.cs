@@ -177,6 +177,7 @@ internal sealed partial class HarnessUi
         ResumeSessionId = resumeId,
         ClaudePath = ToolPath.Resolve("claude"),
         AllowBypassPermissions = _settings.AllowBypassPermissions,
+        AppendSystemPrompt = _settings.GenerativeUi ? OpenUiSystemPrompt : null,
     };
 
     /// <summary>Opens a new session tab in the current project, working in <paramref name="cwd"/> (the project or one of its worktrees).</summary>

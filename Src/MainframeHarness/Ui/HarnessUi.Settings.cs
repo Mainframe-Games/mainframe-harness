@@ -179,6 +179,9 @@ internal sealed partial class HarnessUi
         sb.Append("</div><div class=\"row set-row\"><div class=\"set-k\">Bypass permissions</div>")
           .Append($"<div class=\"chip{(_settings.AllowBypassPermissions ? " on" : "")}\" {Markup.Act("settings-bypass")}>{(_settings.AllowBypassPermissions ? "Available" : "Off")}</div>")
           .Append("<div class=\"dim small\" style=\"margin-left: 6dp;\">--allow-dangerously-skip-permissions: Claude may run any tool without asking once you pick Bypass.</div>");
+        sb.Append("</div><div class=\"row set-row\"><div class=\"set-k\">Generative UI</div>")
+          .Append($"<div class=\"chip{(_settings.GenerativeUi ? " on" : "")}\" {Markup.Act("settings-genui")}>{(_settings.GenerativeUi ? "On" : "Off")}</div>")
+          .Append("<div class=\"dim small\" style=\"margin-left: 6dp;\">Claude may answer with OpenUI blocks: tables, statuses, buttons, forms. Applies from each session's next message.</div>");
         sb.Append("</div><div class=\"row set-row\"><div class=\"set-k\">Model</div>");
         foreach (var (id, name, _) in Models)
             sb.Append($"<div class=\"chip{((id.Length == 0 ? null : id) == _settings.Model ? " on" : "")}\" {Markup.Act("set-model", id)}>{name}</div>");

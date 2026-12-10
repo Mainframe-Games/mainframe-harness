@@ -118,16 +118,32 @@ public sealed class OuiInstanceTests
     [Fact]
     public void FixtureTranscriptRenders()
     {
-        // The transcript `just shot --transcript` opens: every block renders without an error.
+        // The transcript `--transcript` opens for the theme shots: all 16 components, a stale block, a block that
+        // does not parse and an unknown component.
         var items = ClaudeSessionStore.LoadTranscript(Path.Combine(AppContext.BaseDirectory, "OpenUi", "openui-transcript.jsonl"));
         Assert.Equal([TranscriptKind.User, TranscriptKind.Assistant, TranscriptKind.User, TranscriptKind.Assistant], items.Select(i => i.Kind));
         var blocks = items.Where(i => i.Kind == TranscriptKind.Assistant)
             .SelectMany(i => OpenUiBlocks.Split(i.Text)).Where(r => r.IsOpenUi).ToList();
-        Assert.Equal(2, blocks.Count);
-        foreach (var b in blocks)
+        Assert.Equal(3, blocks.Count);
+        var rendered = blocks.Select(b => OpenUiRml.RenderBlock(b.Text, "0:0", stale: false)).ToList();
+        Assert.Empty(rendered[0].Result.Errors);
+        Assert.Null(rendered[1].Result.Root);
+        Assert.Contains("unknown: Sparkline", rendered[2].Rml, StringComparison.Ordinal);
+        var types = new HashSet<string>();
+        foreach (var r in rendered)
+            Collect(r.Result.Root);
+        Assert.Superset(OuiLibrary.Harness.Components.Keys.ToHashSet(), types);
+
+        void Collect(object? v)
         {
-            var r = OpenUiRml.RenderBlock(b.Text, "0:0", stale: false);
-            Assert.Empty(r.Result.Errors);
+            if (v is OuiComponent c)
+            {
+                types.Add(c.Type);
+                foreach (var p in c.Props.Values)
+                    Collect(p);
+            }
+            else if (v is List<object?> list)
+                list.ForEach(Collect);
         }
     }
 

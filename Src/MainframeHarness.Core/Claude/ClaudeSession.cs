@@ -20,6 +20,9 @@ public sealed record ClaudeSessionOptions
 
     /// <summary>Passes --allow-dangerously-skip-permissions: bypass mode becomes available, not the starting mode.</summary>
     public bool AllowBypassPermissions { get; init; }
+
+    /// <summary>Passed as --append-system-prompt on every start, --resume included (the OpenUI prompt).</summary>
+    public string? AppendSystemPrompt { get; init; }
 }
 
 /// <summary>
@@ -382,6 +385,8 @@ public sealed class ClaudeSession : IDisposable
             args.AddRange(["--resume", id]);
         if (o.AllowedTools.Count > 0)
             args.AddRange(["--allowedTools", string.Join(',', o.AllowedTools)]);
+        if (o.AppendSystemPrompt is { Length: > 0 } prompt)
+            args.AddRange(["--append-system-prompt", prompt]);
         return args;
     }
 

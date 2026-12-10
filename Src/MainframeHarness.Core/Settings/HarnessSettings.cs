@@ -66,6 +66,9 @@ public sealed class HarnessSettings
     /// <summary>Bypass permissions is offered (--allow-dangerously-skip-permissions) unless the user opts out.</summary>
     public bool AllowBypassPermissions { get; set; } = true;
 
+    /// <summary>Sessions are told about OpenUI and replies draw their ```openui blocks (docs/design/openui.md).</summary>
+    public bool GenerativeUi { get; set; } = true;
+
     /// <summary>Panel sizes in dp by split name (sidebar, side, refs, detail, cdleft).</summary>
     public Dictionary<string, float> PanelSizes { get; set; } = [];
 

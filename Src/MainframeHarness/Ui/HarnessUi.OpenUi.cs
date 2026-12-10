@@ -18,7 +18,21 @@ internal sealed partial class HarnessUi
     // built) would free the element that event is running on.
     private readonly HashSet<string> _openUiDirty = [];
 
-    private void RegisterOpenUiActions(Action<string, Action<string?>> on) => on("oui", OpenUiClick);
+    private static readonly string OpenUiSystemPrompt = OpenUiPrompt.Build(OuiLibrary.Harness);
+
+    private void RegisterOpenUiActions(Action<string, Action<string?>> on)
+    {
+        on("oui", OpenUiClick);
+        on("settings-genui", _ =>
+        {
+            // The prompt is an argument of the claude process: UpdateOptions restarts it (with --resume) at the next message.
+            _settings.GenerativeUi = !_settings.GenerativeUi;
+            foreach (var s in _projects.SelectMany(p => p.Sessions))
+                s.UpdateOptions(s.Options with { AppendSystemPrompt = _settings.GenerativeUi ? OpenUiSystemPrompt : null });
+            SettingsChanged(rescan: false);
+            RenderSessions(force: true, scroll: false);
+        });
+    }
 
     /// <summary>The first item of the newest reply: blocks from here on are live, older ones stale.</summary>
     private static int LiveFrom(ClaudeSession s)
@@ -34,7 +48,7 @@ internal sealed partial class HarnessUi
     /// <summary>An assistant message: markdown runs as before, each openui block in its own element.</summary>
     private void AppendAssistant(StringBuilder sb, ClaudeSession s, int item, string text, bool live)
     {
-        var runs = OpenUiBlocks.Split(text);
+        var runs = _settings.GenerativeUi ? OpenUiBlocks.Split(text) : [];
         if (!runs.Any(r => r.IsOpenUi))
         {
             sb.Append(SelectableRml.Wrap(MarkdownToRml.Convert(text), _words));

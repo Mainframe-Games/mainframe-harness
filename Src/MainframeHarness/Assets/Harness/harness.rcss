@@ -252,22 +252,22 @@ table.md-table thead td { font-weight: bold; }
 .oui-callout-title { font-weight: bold; margin-bottom: 4dp; }
 .oui-callout .md-p { margin-bottom: 0dp; }
 .oui-tag { display: inline-block; padding: 1dp 7dp; border-radius: 4dp; font-size: 11dp; background-color: #262931; color: #c9cedb; white-space: nowrap; }
-.oui-tag-blue { color: #60a5fa; }
-.oui-tag-green { color: #22c55e; }
-.oui-tag-amber { color: #f59e0b; }
-.oui-tag-red { color: #f87171; }
+.oui-tag.oui-tag-blue { color: #60a5fa; }
+.oui-tag.oui-tag-green { color: #22c55e; }
+.oui-tag.oui-tag-amber { color: #f59e0b; }
+.oui-tag.oui-tag-red { color: #f87171; }
 .oui-progress-label { display: flex; flex-direction: row; justify-content: space-between; font-size: 12dp; margin-bottom: 4dp; }
 .oui-progress-value { color: #9aa1b0; }
 .oui-bar { height: 6dp; border-radius: 3dp; background-color: #262931; }
 .oui-fill { height: 6dp; border-radius: 3dp; background-color: #3b82f6; }
 .oui-btn { margin-left: 0dp; }
-.oui-stack > .oui-btn, .oui-stack > .oui-tag, .oui-stack > .oui-input, .oui-stack > .oui-select { align-self: flex-start; }
+.oui-stack > .oui-btn, .oui-stack > .oui-tag, .oui-stack > .oui-input, .oui-stack > .oui-select, .oui-stack > .oui-unknown { align-self: flex-start; }
 .oui-input { width: 260dp; }
 .oui-select { width: 200dp; margin-right: 0dp; }
 .oui-list .md-bullet { margin-right: 6dp; }
 .oui-check { display: flex; flex-direction: row; align-items: center; }
 .oui-note { font-size: 11dp; font-style: italic; color: #6b7280; }
-.oui-unknown { color: #6b7280; }
+.chip.oui-unknown { color: #6b7280; } /* two classes: the theme layer re-declares .chip after this */
 .oui-fail { font-size: 11dp; color: #f87171; margin: -6dp 0dp 12dp 0dp; }
 
 /* Git view */
