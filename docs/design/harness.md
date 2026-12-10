@@ -143,6 +143,18 @@ UI; they are not considered because the point is to run on the engine.
   and other tools, a mug in hand while an agent works, and a hand on its chin while thinking (boxes animated in
   RCSS; the line lives outside the transcript's RML, so its clock does not re-lay the transcript or restart the
   animation, and the robot's RML is empty when idle so the render-on-demand loop can sleep).
+
+  | Mode | When | |
+  |---|---|---|
+  | `think` | thinking, before the first word | ![The robot thinking, hand on its chin, thought bubbles rising](../images/robot/think.gif) |
+  | `read` | `Read`, `Glob`, `Grep` | ![The robot reading, its eye scanning lines on the screen](../images/robot/read.gif) |
+  | `type` | `Edit`, `Write`, and writing the answer | ![The robot typing, keys and code lines moving](../images/robot/type.gif) |
+  | `search` | `WebFetch`, `WebSearch` | ![The robot searching the web, its antenna sending signals](../images/robot/search.gif) |
+  | `run` | `Bash` and every other tool | ![The robot running a command, a prompt and a filling bar on the screen](../images/robot/run.gif) |
+  | `wait` | `Task`, `Agent`: a subagent works | ![The robot waiting with a steaming mug in hand](../images/robot/wait.gif) |
+
+  `just robot-gifs` re-records them: `--action robot:<mode>` with `--sequence 72` (72 frames in a row at a fixed
+  1/30 s) and `--ui-scale 3`, cropped and encoded with ffmpeg.
 - **Generative UI:** a reply can hold ` ```openui ` blocks in OpenUI Lang 1.0, drawn as live RML from a 16-component
   library: layout, text, tables, tags, progress, buttons and form inputs. `Core/OpenUi` is a C# port of the language
   that passes the spec's conformance fixtures; `OpenUiPrompt` tells Claude about the library through

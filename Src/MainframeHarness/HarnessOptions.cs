@@ -6,9 +6,16 @@ public sealed record HarnessOptions
     public string? Project { get; init; }
     public string? ScreenshotPath { get; init; }
     public int ScreenshotFrame { get; init; } = 90;
+
+    /// <summary>With a screenshot: this many frames in a row from <see cref="ScreenshotFrame"/>, each 1/30 s apart
+    /// (a fixed delta, so animations step evenly), saved as <c>name-000.png</c>, <c>name-001.png</c>… (README GIFs).</summary>
+    public int Sequence { get; init; }
     public int Width { get; init; } = 1440;
     public int Height { get; init; } = 900;
     public string? Tab { get; init; }
+
+    /// <summary>The UI's scale (1 = normal): larger pictures of small things, such as the robot's GIFs.</summary>
+    public float UiScale { get; init; } = 1f;
     public string? View { get; init; }
     public bool Hidden { get; init; }
 
@@ -45,6 +52,8 @@ public sealed record HarnessOptions
                 case "--project": o = o with { Project = Next() }; break;
                 case "--screenshot": o = o with { ScreenshotPath = Path.GetFullPath(Next()) }; break;
                 case "--frames": o = o with { ScreenshotFrame = int.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture) }; break;
+                case "--sequence": o = o with { Sequence = int.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture) }; break;
+                case "--ui-scale": o = o with { UiScale = float.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture) }; break;
                 case "--tab": o = o with { Tab = Next() }; break;
                 case "--view": o = o with { View = Next() }; break;
                 case "--hidden": o = o with { Hidden = true }; break;

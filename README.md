@@ -76,6 +76,10 @@ PR and a Finder window. The harness puts all of that behind one project list:
   conformance tests; turn it off in Settings.
 
   ![A reply with OpenUI blocks: a card, a table of results with status tags, a numbered list and a live form](docs/images/openui.png)
+- **A robot at its desk** under the transcript shows what the turn is doing: thinking, reading, typing, searching the
+  web, running a command or waiting on an agent, with how long it has been at it.
+
+  ![The working robot in its six modes: thinking, reading, writing, searching, running and waiting](docs/images/robot.gif)
 - **Answer by clicking:** when a reply ends in a question whose answers can be read off it — a list of bold labels, or a
   short yes-or-no — the options appear as buttons above the composer. Anything else is typed, as before.
 
@@ -172,6 +176,7 @@ Tests/MainframeHarness.Core.Tests
 just build      # 0 warnings (warnings are errors)
 just test       # core unit tests
 just shot out.png --view git     # a screenshot without a person (also: --tab docs|flow, --doc <path>)
+just robot-gifs                  # the working robot's GIFs in docs/images
 just screenshots                 # regenerate the images in this README (just screenshot-session: the first one)
 ```
 

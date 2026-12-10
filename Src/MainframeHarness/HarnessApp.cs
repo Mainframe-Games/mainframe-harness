@@ -9,6 +9,7 @@ public sealed class HarnessApp : Engine
 {
     private readonly HarnessOptions _options;
     private uint _frame;
+    private int _captured;
     private Ui.HarnessUi? _ui;
 
     public HarnessApp(HarnessOptions options)
@@ -23,6 +24,7 @@ public sealed class HarnessApp : Engine
             RenderOnDemand = options.ScreenshotPath is null,
             Audio = new AudioOptions { Enabled = false }, // no sound: an open device keeps CoreAudio's IO thread busy while idle
             EnableFrameCapture = options.ScreenshotPath is not null,
+            FixedDeltaTime = options.Sequence > 0 ? 1f / 30f : 0f,
             DevOverlayVisible = false,
             Ui = new UiServerOptions { SourceContentDirectories = UiServerOptions.SourceDirectoriesOf(typeof(HarnessApp).Assembly) },
         })
@@ -36,6 +38,8 @@ public sealed class HarnessApp : Engine
     {
         base.OnLoad();
         Core.UiWake.Handler = Tree.Frames.Request;
+        if (Ui is { } ui)
+            ui.UserScale = _options.UiScale;
         Renderer.SetClearColor(0.09f, 0.098f, 0.118f);
         var layer = new UiLayer { Name = "Harness", Layer = 0, ScaleMode = UiScaleMode.Dpi };
         MainframeHarness.Ui.HarnessUi.LoadCodeFont();
@@ -55,13 +59,18 @@ public sealed class HarnessApp : Engine
     protected override void OnUpdate(in GameTime gameTime)
     {
         _frame++;
-        if (_options.ScreenshotPath is not null && _frame == (uint)_options.ScreenshotFrame)
+        if (_options.ScreenshotPath is not null && _frame >= (uint)_options.ScreenshotFrame
+            && _frame < (uint)(_options.ScreenshotFrame + Math.Max(1, _options.Sequence)))
             CaptureFrame();
     }
 
     protected override void OnFrameCaptured(FrameCapture capture)
     {
-        capture.SavePng(_options.ScreenshotPath!);
-        Quit(0);
+        var path = _options.ScreenshotPath!;
+        if (_options.Sequence > 0)
+            path = Path.Combine(Path.GetDirectoryName(path)!, $"{Path.GetFileNameWithoutExtension(path)}-{_captured:000}.png");
+        capture.SavePng(path);
+        if (++_captured >= Math.Max(1, _options.Sequence))
+            Quit(0);
     }
 }

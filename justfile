@@ -44,6 +44,25 @@ screenshot-session:
     dotnet build {{solution}}
     dotnet run --project {{app}} --no-build -- --show-projects {{public}} --project {{justfile_directory()}} --model haiku --frames 2700 --screenshot {{images}}/session.png --send "Use TodoWrite to plan three steps, then: read the justfile, read README.md, and tell me in a short paragraph what this app is for and which recipe runs it."
 
+# 72 frames per mode at a fixed 1/30 s, the UI at 3x, cropped to the working line.
+# The working robot's GIFs in docs/images: one per mode (robot/<mode>.gif) and all six (robot.gif). Needs a display, ffmpeg.
+robot-gifs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dotnet build {{solution}}
+    frames="$(mktemp -d)"; mkdir -p "{{images}}/robot"
+    crop="crop=460:130:920:735"
+    pal="split[x][y];[x]palettegen=max_colors=64:stats_mode=full[p];[y][p]paletteuse=dither=none"
+    inputs=()
+    for m in think read type search run wait; do
+        mkdir -p "$frames/$m"
+        dotnet run --project {{app}} --no-build -- --project {{justfile_directory()}} --frames 60 --sequence 72 --ui-scale 3 --size 3200x1400 --screenshot "$frames/$m/f.png" --action "robot:$m" >/dev/null
+        ffmpeg -v error -y -framerate 30 -i "$frames/$m/f-%03d.png" -vf "$crop,$pal" -loop 0 "{{images}}/robot/$m.gif"
+        inputs+=(-framerate 30 -i "$frames/$m/f-%03d.png")
+    done
+    ffmpeg -v error -y "${inputs[@]}" -filter_complex "[0]$crop[a];[1]$crop[b];[2]$crop[c];[3]$crop[d];[4]$crop[e];[5]$crop[f];[a][b][c][d][e][f]xstack=inputs=6:layout=0_0|w0_0|w0+w1_0|0_h0|w0_h0|w0+w1_h0,scale=iw*2/3:-1:flags=lanczos,$pal" -loop 0 "{{images}}/robot.gif"
+    rm -r "$frames"
+
 # Format check, as a reviewer would run it
 format-check:
     dotnet format {{solution}} --verify-no-changes
