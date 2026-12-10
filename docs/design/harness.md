@@ -137,7 +137,12 @@ UI; they are not considered because the point is to run on the engine.
   Session state (working / needs you / idle) comes from the events. Sessions survive an app restart through their
   session ids. The transcript follows the newest output while it is parked at the end; scroll up and it holds that
   view, and the waiting output lands when it is scrolled back to the end (replacing the RML resets RmlUi's scroll, so
-  streaming lays the new content out and scrolls inside the same frame, before it is drawn).
+  streaming lays the new content out and scrolls inside the same frame, before it is drawn). While a turn runs, a line
+  under the transcript says what it is doing and for how long, beside a robot at its desk whose animation follows the work: typing for edits and the
+  answer, reading for files and code searches, an antenna signal for the web, a prompt and a filling bar for commands
+  and other tools, a mug in hand while an agent works, and a hand on its chin while thinking (boxes animated in
+  RCSS; the line lives outside the transcript's RML, so its clock does not re-lay the transcript or restart the
+  animation, and the robot's RML is empty when idle so the render-on-demand loop can sleep).
 - **Generative UI:** a reply can hold ` ```openui ` blocks in OpenUI Lang 1.0, drawn as live RML from a 16-component
   library: layout, text, tables, tags, progress, buttons and form inputs. `Core/OpenUi` is a C# port of the language
   that passes the spec's conformance fixtures; `OpenUiPrompt` tells Claude about the library through

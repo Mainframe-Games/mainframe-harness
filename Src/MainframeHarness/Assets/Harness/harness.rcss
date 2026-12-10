@@ -137,6 +137,103 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 .w, .c { cursor: text; }
 .w.sel, .c.sel { background-color: #1d4ed8; color: #ffffff; }
 .msg-thinking { margin-bottom: 10dp; color: #6b7280; font-style: italic; }
+#working { display: flex; align-items: center; margin-bottom: 10dp; color: #6b7280; font-style: italic; }
+#working-text { flex: 1 1 auto; }
+/* The robot at its desk: a 48 x 32dp scene of boxes. .bot carries the mode (type, read, search, run, wait, think),
+   which shows that mode's props and sets what moves. Arms sit in a .tap wrapper, so the tap's translate and the arm's
+   own rotation are separate transforms. */
+#robot { position: relative; width: 48dp; height: 32dp; margin-right: 10dp; flex: 0 0 auto; }
+#robot div { position: absolute; }
+#robot .bot { left: 0dp; top: 0dp; width: 48dp; height: 32dp; }
+#robot .desk { left: 20dp; top: 26dp; width: 27dp; height: 1.5dp; border-radius: 1dp; background-color: #4b5263; }
+#robot .leg { top: 27dp; width: 1.5dp; height: 4dp; background-color: #4b5263; }
+#robot .l1 { left: 23dp; } #robot .l2 { left: 43dp; }
+#robot .crt { left: 35dp; top: 10dp; width: 11dp; height: 13dp; border-radius: 2dp; background-color: #9aa1b0; }
+#robot .screen { left: 36dp; top: 11.5dp; width: 7dp; height: 9dp; border-radius: 1dp; background-color: #121418; }
+#robot .stand { left: 38dp; top: 23dp; width: 5dp; height: 3dp; background-color: #6b7280; }
+#robot .kbd { left: 24dp; top: 24dp; width: 10dp; height: 2dp; border-radius: 1dp; background-color: #9aa1b0; }
+#robot .chair { background-color: #4b5263; border-radius: 1dp; }
+#robot .back { left: 4dp; top: 20dp; width: 1.5dp; height: 8.5dp; }
+#robot .seat { left: 4dp; top: 27.5dp; width: 11dp; height: 1.5dp; }
+#robot .post { left: 9dp; top: 28dp; width: 1.5dp; height: 3.5dp; }
+#robot .body { left: 10dp; top: 17dp; width: 7dp; height: 8.5dp; border-radius: 2dp; background-color: #c9cedb; }
+#robot .head { left: 6dp; top: 0dp; width: 14dp; height: 15.5dp; transform-origin: center bottom; animation: 1.2s sine-in-out infinite alternate robot-nod; }
+#robot .ant { left: 5.4dp; top: 1.6dp; width: 1.2dp; height: 2dp; background-color: #c9cedb; }
+#robot .bulb { left: 4.8dp; top: 0dp; width: 2.4dp; height: 2.4dp; border-radius: 1.2dp; background-color: #f59e0b; animation: 1.1s linear infinite robot-blink; }
+#robot .skull { left: 0dp; top: 3.5dp; width: 14dp; height: 12dp; border-radius: 3.5dp; background-color: #c9cedb; }
+#robot .eye { left: 7.4dp; top: 6.4dp; width: 5.2dp; height: 5.2dp; border-radius: 2.6dp; background-color: #121418; }
+#robot .pupil { left: 9.8dp; top: 7.6dp; width: 2dp; height: 2dp; border-radius: 1dp; background-color: #f59e0b; }
+#robot .mouth { left: 9dp; top: 12.5dp; width: 4dp; height: 1dp; border-radius: 0.5dp; background-color: #6b7280; }
+#robot .tap { left: 15dp; top: 19dp; width: 17dp; height: 2dp; }
+#robot .arm { left: 0dp; top: 0dp; height: 1.8dp; border-radius: 0.9dp; transform-origin: left center; }
+#robot .a1 { width: 11.5dp; background-color: #e6e8ee; transform: rotate(17.6deg); }
+#robot .a2 { width: 16.4dp; background-color: #9aa1b0; transform: rotate(12.3deg); }
+#robot .code, #robot .key, #robot .bar, #robot .prompt, #robot .prog, #robot .wd, #robot .mug, #robot .steam, #robot .sig, #robot .th { display: none; }
+#robot .code { left: 37dp; height: 1dp; background-color: #f59e0b; transform-origin: left center; }
+#robot .c1 { top: 13.5dp; width: 5dp; } #robot .c2 { top: 15.7dp; width: 3dp; } #robot .c3 { top: 17.9dp; width: 4dp; }
+/* type: edits and the answer being written. Fast arms, key caps flying, code filling the screen. */
+#robot .type .code { display: block; animation: 2.4s linear infinite robot-type; }
+#robot .type .c2 { animation: 2.4s 0.5s linear infinite robot-type; }
+#robot .type .c3 { animation: 2.4s 1s linear infinite robot-type; }
+#robot .type .key { display: block; top: 21dp; width: 1.6dp; height: 1.6dp; border-radius: 0.4dp; background-color: #f59e0b; animation: 0.84s quadratic-out infinite robot-rise; }
+#robot .type .k1 { left: 25.5dp; }
+#robot .type .k2 { left: 28.5dp; background-color: #e6e8ee; animation: 0.84s 0.28s quadratic-out infinite robot-rise; }
+#robot .type .k3 { left: 31.5dp; animation: 0.84s 0.56s quadratic-out infinite robot-rise; }
+#robot .type .head { animation: 0.28s sine-in-out infinite alternate robot-nod; }
+#robot .type .tap { animation: 0.14s sine-in-out infinite alternate robot-tap; }
+#robot .type .t2 { animation: 0.14s 0.14s sine-in-out infinite alternate robot-tap; }
+/* read: files and code searches. Hands rest, the eye runs along the lines, each line lights in turn. */
+#robot .read .code { display: block; background-color: #38bdf8; animation: 1.5s linear infinite robot-line; }
+#robot .read .c2 { animation: 1.5s 0.5s linear infinite robot-line; }
+#robot .read .c3 { animation: 1.5s 1s linear infinite robot-line; }
+#robot .read .pupil { background-color: #38bdf8; animation: 0.5s sine-in-out infinite alternate robot-scan; }
+#robot .read .bulb { background-color: #38bdf8; }
+/* search: the web. Signal leaves the antenna, a loading bar sweeps the screen. */
+#robot .search .sig { display: block; width: 1.6dp; height: 1.6dp; border-radius: 0.8dp; background-color: #38bdf8; left: 14dp; top: 1dp; animation: 0.9s quadratic-out infinite robot-signal; }
+#robot .search .g2 { animation: 0.9s 0.3s quadratic-out infinite robot-signal; }
+#robot .search .g3 { animation: 0.9s 0.6s quadratic-out infinite robot-signal; }
+#robot .search .bar { display: block; left: 37dp; top: 15.5dp; width: 2dp; height: 1.2dp; border-radius: 0.6dp; background-color: #38bdf8; animation: 0.7s sine-in-out infinite alternate robot-sweep; }
+#robot .search .bulb { background-color: #38bdf8; animation: 0.3s linear infinite robot-blink; }
+#robot .search .pupil { background-color: #38bdf8; }
+/* run: a command or another tool. One press of Enter, then a green prompt and a bar that fills. */
+#robot .run .prompt { display: block; left: 37dp; top: 13.2dp; width: 1.5dp; height: 2dp; background-color: #22c55e; animation: 0.8s linear infinite robot-blink; }
+#robot .run .prog { display: block; left: 37dp; top: 17.5dp; width: 5dp; height: 1.4dp; background-color: #22c55e; transform-origin: left center; animation: 1.6s linear infinite robot-type; }
+#robot .run .pupil { background-color: #22c55e; }
+#robot .run .bulb { background-color: #22c55e; }
+#robot .run .t1 { animation: 0.4s sine-in-out infinite alternate robot-tap; }
+/* wait: an agent is doing the work. A mug in hand, steaming, and three dots bouncing on the screen. */
+#robot .wait .mug { display: block; left: 20.5dp; top: 20dp; width: 3dp; height: 3.5dp; border-radius: 0.8dp; background-color: #f59e0b; }
+#robot .wait .t2 { display: none; }
+#robot .wait .a1 { width: 6.5dp; transform: rotate(22deg); }
+#robot .wait .steam { display: block; top: 18dp; width: 0.9dp; height: 0.9dp; border-radius: 0.45dp; background-color: #9aa1b0; animation: 1.6s linear infinite robot-steam; }
+#robot .wait .s1 { left: 21dp; } #robot .wait .s2 { left: 22.4dp; animation: 1.6s 0.8s linear infinite robot-steam; }
+#robot .wait .wd { display: block; top: 15.4dp; width: 1.2dp; height: 1.2dp; border-radius: 0.6dp; background-color: #9aa1b0; animation: 0.45s sine-in-out infinite alternate robot-hop; }
+#robot .wait .d1 { left: 37.2dp; }
+#robot .wait .d2 { left: 39dp; animation: 0.45s 0.15s sine-in-out infinite alternate robot-hop; }
+#robot .wait .d3 { left: 40.8dp; animation: 0.45s 0.3s sine-in-out infinite alternate robot-hop; }
+#robot .wait .head { animation: 2s sine-in-out infinite alternate robot-nod; }
+/* think: hand to the chin, head tipped back, thought bubbles in turn. */
+#robot .think .th { display: block; background-color: #9aa1b0; animation: 1.8s linear infinite robot-thought; }
+#robot .think .b1 { left: 21dp; top: 6.5dp; width: 1.4dp; height: 1.4dp; border-radius: 0.7dp; }
+#robot .think .b2 { left: 23.5dp; top: 3.8dp; width: 2.2dp; height: 2.2dp; border-radius: 1.1dp; animation: 1.8s 0.3s linear infinite robot-thought; }
+#robot .think .b3 { left: 27dp; top: 0.2dp; width: 3.4dp; height: 3.4dp; border-radius: 1.7dp; animation: 1.8s 0.6s linear infinite robot-thought; }
+#robot .think .head { animation: 1.6s sine-in-out infinite alternate robot-tilt; }
+#robot .think .pupil { top: 6.9dp; }
+#robot .think .t2 { display: none; }
+#robot .think .a1 { width: 6.5dp; transform: rotate(-52deg); }
+@keyframes robot-tap { from { transform: translateY(0dp); } to { transform: translateY(-2.5dp); } }
+@keyframes robot-nod { from { transform: rotate(0deg); } to { transform: rotate(4deg); } }
+@keyframes robot-tilt { from { transform: rotate(-3deg); } to { transform: rotate(-8deg); } }
+@keyframes robot-blink { 0%, 60% { opacity: 1; } 61%, 100% { opacity: 0.15; } }
+@keyframes robot-type { 0% { transform: scaleX(0); } 70%, 100% { transform: scaleX(1); } }
+@keyframes robot-rise { from { transform: translateY(0dp); opacity: 1; } to { transform: translateY(-7dp); opacity: 0; } }
+@keyframes robot-line { 0%, 30% { opacity: 1; } 40%, 100% { opacity: 0.3; } }
+@keyframes robot-scan { from { transform: translateX(-0.7dp); } to { transform: translateX(0.9dp); } }
+@keyframes robot-signal { from { transform: translate(0dp, 0dp); opacity: 1; } to { transform: translate(9dp, -1dp); opacity: 0; } }
+@keyframes robot-sweep { from { transform: translateX(0dp); } to { transform: translateX(3dp); } }
+@keyframes robot-steam { from { transform: translateY(0dp); opacity: 0.9; } to { transform: translateY(-4dp); opacity: 0; } }
+@keyframes robot-hop { from { transform: translateY(0dp); } to { transform: translateY(-1.6dp); } }
+@keyframes robot-thought { 0% { opacity: 0; } 25%, 75% { opacity: 1; } 100% { opacity: 0; } }
 .tools { background-color: #121418; border: 1dp #2c3039; border-radius: 8dp; padding: 8dp 12dp; margin-bottom: 12dp; font-family: "JetBrains Mono"; font-size: 12dp; }
 .tool { padding: 2dp 0dp; color: #c9cedb; cursor: pointer; }
 .tool .st { width: 16dp; }
@@ -391,7 +488,7 @@ table.md-table thead td { font-weight: bold; }
 #term-capture { position: absolute; left: 0dp; bottom: 0dp; width: 1dp; height: 1dp; opacity: 0; }
 
 /* Last, and id-qualified: RmlUi has no !important, and id rules that set display would beat a bare class. */
-.hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #composer-files.hidden, #composer-queue.hidden, #slash-menu.hidden, #side-term.hidden, #model-menu.hidden, #workspace-menu.hidden, #settings-backdrop.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #answer-bar.hidden, #lightbox-backdrop.hidden, #side-docs.hidden, #side-flow.hidden, #side-session.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden, #transcript-text.hidden { display: none; }
+.hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #composer-files.hidden, #composer-queue.hidden, #slash-menu.hidden, #side-term.hidden, #model-menu.hidden, #workspace-menu.hidden, #settings-backdrop.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #answer-bar.hidden, #lightbox-backdrop.hidden, #side-docs.hidden, #side-flow.hidden, #side-session.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden, #transcript-text.hidden, #working.hidden { display: none; }
 .proj .pname { margin-right: 14dp; }
 .proj .dot { position: absolute; right: 10dp; top: 12dp; margin-left: 0dp; }
 .empty-title { display: block; padding: 40dp 0dp 16dp 0dp; text-align: center; color: #9aa1b0; font-size: 14dp; }
