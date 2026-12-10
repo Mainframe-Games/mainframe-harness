@@ -102,4 +102,43 @@ public class PermissionPromptTests
             return response.GetProperty("response").Clone();
         }
     }
+
+    private const string AskLine = """{"type":"control_request","request_id":"q1","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","tool_use_id":"toolu_q","input":{"questions":[{"question":"Which branch name?","header":"Branch","multiSelect":false,"options":[{"label":"fix/a","description":"Short"},{"label":"fix/b"}]},{"question":"Which checks?","header":"Checks","multiSelect":true,"options":[{"label":"build"},{"label":"test"}]}]},"permission_suggestions":[]}}""";
+
+    [Fact]
+    public void QuestionsAreReadFromTheRequest()
+    {
+        var r = Assert.IsType<PermissionRequestEvent>(StreamJsonParser.Parse(AskLine));
+        var questions = UserQuestions.From(r);
+        Assert.Equal(2, questions.Count);
+        Assert.Equal("Which branch name?", questions[0].Question);
+        Assert.Equal("Branch", questions[0].Header);
+        Assert.False(questions[0].MultiSelect);
+        Assert.Equal(["fix/a", "fix/b"], questions[0].Options.Select(o => o.Label));
+        Assert.Equal("Short", questions[0].Options[0].Description);
+        Assert.True(questions[1].MultiSelect);
+
+        // Another tool, or a shape it does not know, falls back to the Allow bar.
+        Assert.Empty(UserQuestions.From(Assert.IsType<PermissionRequestEvent>(StreamJsonParser.Parse(Fixtures.PermissionRequest))));
+        Assert.Empty(UserQuestions.From(Assert.IsType<PermissionRequestEvent>(StreamJsonParser.Parse(
+            """{"type":"control_request","request_id":"q2","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{"questions":[{"question":"No options?"}]}}}"""))));
+    }
+
+    [Fact]
+    public void AnswersGoBackAsTheToolInput()
+    {
+        var s = Feed(AskLine);
+        Assert.Equal(SessionState.NeedsYou, s.State);
+        s.AnswerQuestions("q1", new Dictionary<string, string> { ["Which branch name?"] = "fix/b", ["Which checks?"] = "build, test" });
+        Assert.Empty(s.PendingPermissions);
+
+        var r = Assert.IsType<PermissionRequestEvent>(StreamJsonParser.Parse(AskLine));
+        var line = ClaudeSession.PermissionResponseLine(r, allow: true, always: false, interrupt: false,
+            new Dictionary<string, string> { ["Which branch name?"] = "fix/b" });
+        var answer = JsonDocument.Parse(line).RootElement.GetProperty("response").GetProperty("response");
+        Assert.Equal("allow", answer.GetProperty("behavior").GetString());
+        var input = answer.GetProperty("updatedInput");
+        Assert.Equal(2, input.GetProperty("questions").GetArrayLength()); // the questions go back unchanged
+        Assert.Equal("fix/b", input.GetProperty("answers").GetProperty("Which branch name?").GetString());
+    }
 }

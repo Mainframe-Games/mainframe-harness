@@ -154,6 +154,11 @@ UI; they are not considered because the point is to run on the engine.
   the bar above the composer shows the first pending call, and typed messages queue. A `control_cancel_request` drops
   a pending one. A tool denied outright (listed in the result's `permission_denials`) still shows **Allow and
   continue**, which adds it to `--allowedTools` and resumes the session.
+- **Questions:** `AskUserQuestion` arrives as a permission request too, but the bar never asks whether Claude may ask.
+  It shows the questions with a button per option (the option's description is its tooltip) and **Skip** (a deny).
+  One click answers a lone single-choice question; several questions, or a pick-any one, wait for **Send**. The answer
+  is `allow` with the tool's input sent back plus `answers` (question text to label, several labels joined with
+  `, `), the field the CLI's own prompt fills.
 - **Attachments:** files dropped on the window from Finder, and an image pasted into the composer (written to a PNG in
   the temporary folder), show as thumbnails above the input, each with a remove button. Their absolute paths go with
   the next message, on their own lines; Claude Code reads them from there, as it does with a path dropped on a

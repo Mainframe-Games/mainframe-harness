@@ -149,6 +149,11 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 .msg-error { color: #f87171; margin-bottom: 12dp; white-space: pre-wrap; }
 .empty { color: #6b7280; padding: 40dp; text-align: center; }
 #permission-bar { padding: 10dp 16dp; background-color: #3b2a0b; border-top: 1dp #78350f; flex: 0 0 auto; }
+/* AskUserQuestion: each question, then its options as buttons. */
+#permission-bar .ask { margin-left: 8dp; }
+#permission-bar .ask-q { display: block; margin: 2dp 0dp 6dp 0dp; }
+#permission-bar .ask-opts { flex-wrap: wrap; margin-bottom: 6dp; }
+#permission-bar .ask-opts .btn { margin: 0dp 6dp 4dp 0dp; }
 #composer-wrap { padding: 10dp 16dp 14dp 16dp; background-color: #1e2128; flex: 0 0 auto; }
 #composer { background-color: #121418; border: 1dp #343947; border-radius: 10dp; padding: 8dp 10dp; }
 #composer.recording { border-color: #f87171; }
