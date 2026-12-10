@@ -31,6 +31,9 @@ internal sealed partial class HarnessUi
     private void LoadSettingsAndProjects()
     {
         _settings = HarnessSettings.Load(HarnessSettings.DefaultPath);
+        // Before SelectProject: the tabs it restores take their model from the settings.
+        if (_options.Model is { } model)
+            _settings.Model = model;
         ExpandLegacyRoots();
         ScanProjects();
         var wanted = _options.Project is { } p ? Path.GetFullPath(p) : _settings.LastProject;

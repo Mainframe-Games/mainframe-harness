@@ -75,8 +75,6 @@ internal sealed partial class HarnessUi : UiDocument
             InstallMenuBar();
         ApplyPanelSizes();
         RenderModel();
-        if (_options.Model is { } model)
-            _settings.Model = model;
         if (GetElementById("model-select") is { } modelSelect)
             modelSelect.Value = _settings.Model ?? "";
         if (_options.Transcript is { } transcript && _current is { } shown)
@@ -85,8 +83,11 @@ internal sealed partial class HarnessUi : UiDocument
             RenderSessions(force: true);
         }
 
-        if (_options.Send is { } send && GetElementById("composer-input") is { } composer)
+        if (_options.Send is { } send && _current is { } target && GetElementById("composer-input") is { } composer)
         {
+            // Always a new session: the restored tabs are the owner's own conversations, and a scripted message must
+            // not land in one. Nor may it make a git worktree behind their back.
+            _worktreeWanted.Remove(NewSession(target.Info.Path, null));
             composer.Value = send;
             SendComposer();
         }
