@@ -124,7 +124,8 @@ internal sealed partial class HarnessUi
         on("edit-undo", _ => SendEditKey(RmlKey.Z, RmlKeyModifiers.Ctrl));
         on("edit-redo", _ => SendEditKey(RmlKey.Y, RmlKeyModifiers.Ctrl));
         on("edit-cut", _ => SendEditKey(RmlKey.X, RmlKeyModifiers.Ctrl));
-        on("edit-copy", _ => SendEditKey(RmlKey.C, RmlKeyModifiers.Ctrl));
+        on("edit-copy", _ => CopySelection());
+        on("select-range", SelectRange);
         // An image on the clipboard becomes a file path in the composer; anything else is a normal paste.
         on("edit-paste", _ => { if (!PasteImageIntoComposer()) SendEditKey(RmlKey.V, RmlKeyModifiers.Ctrl); });
         on("edit-select-all", _ => SendEditKey(RmlKey.A, RmlKeyModifiers.Ctrl));
