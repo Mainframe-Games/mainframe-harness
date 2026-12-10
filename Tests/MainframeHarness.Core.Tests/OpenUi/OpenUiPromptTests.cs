@@ -25,4 +25,12 @@ public sealed class OpenUiPromptTests
         Assert.Equal(OuiLibrary.Harness.Components.Count + 1, blocks.Count);
         Assert.All(blocks, b => Assert.Empty(OpenUiRml.RenderBlock(b.Text, "0:0", stale: false).Result.Errors));
     }
+
+    [Fact]
+    public void ASuggestedNextMoveIsAButtonThatSendsItsPrompt()
+    {
+        const string button = """Button("Merge it and clean up", @ToAssistant("Merge it and clean up"), "primary")""";
+        Assert.Contains(button, Prompt.ReplaceLineEndings(" "), StringComparison.Ordinal);
+        Assert.Empty(OpenUiRml.RenderBlock("root = " + button, "0:0", stale: false).Result.Errors);
+    }
 }

@@ -466,7 +466,9 @@ internal sealed partial class HarnessUi
         _answersVersion = session?.Version ?? -1;
 
         var last = session is { State: SessionState.Idle } s ? s.Items.LastOrDefault(i => i.Kind != TranscriptKind.Result) : null;
-        var options = last is { Kind: TranscriptKind.Assistant } ? AnswerOptions.From(last.Text) : [];
+        // A reply that carries its own buttons (an OpenUI block that answers) needs no guessed ones under it.
+        var options = last is { Kind: TranscriptKind.Assistant } && !(_settings.GenerativeUi && last.Text.Contains("@ToAssistant", StringComparison.Ordinal))
+            ? AnswerOptions.From(last.Text) : [];
         SetHidden("answer-bar", options.Count == 0);
         if (options.Count == 0)
             return;
