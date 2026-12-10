@@ -10,7 +10,7 @@ public class ThemeTests
     private static string RepoRoot()
     {
         var dir = AppContext.BaseDirectory;
-        while (dir is not null && !Directory.Exists(Path.Combine(dir, ".git")))
+        while (dir is not null && !Path.Exists(Path.Combine(dir, ".git"))) // a file in a worktree
             dir = Path.GetDirectoryName(dir);
         return dir ?? throw new DirectoryNotFoundException("no repository above the test binary");
     }

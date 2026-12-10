@@ -87,8 +87,14 @@ public static class SelectableRml
             var name = end < 0 ? default : word.Slice(i + 1, end - 1);
             var plain = name switch
             {
-                "amp" => "&", "lt" => "<", "gt" => ">", "quot" => "\"",
-                "#39" => "'", "#123" => "{", "#125" => "}", "#160" => " ",
+                "amp" => "&",
+                "lt" => "<",
+                "gt" => ">",
+                "quot" => "\"",
+                "#39" => "'",
+                "#123" => "{",
+                "#125" => "}",
+                "#160" => " ",
                 _ => null,
             };
             if (plain is null)
