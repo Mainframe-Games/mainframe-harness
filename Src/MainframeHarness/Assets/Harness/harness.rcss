@@ -147,6 +147,8 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 .plan .todo { color: #9aa1b0; }
 .msg-result { font-size: 11dp; color: #6b7280; margin-bottom: 14dp; }
 .msg-error { color: #f87171; margin-bottom: 12dp; white-space: pre-wrap; }
+.msg-login { margin-bottom: 12dp; }
+.msg-login .btn { margin-left: 0dp; }
 .empty { color: #6b7280; padding: 40dp; text-align: center; }
 #permission-bar { padding: 10dp 16dp; background-color: #3b2a0b; border-top: 1dp #78350f; flex: 0 0 auto; }
 /* AskUserQuestion: each question, then its options as buttons. */

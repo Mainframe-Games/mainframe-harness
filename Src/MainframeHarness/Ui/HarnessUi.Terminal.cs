@@ -1,6 +1,7 @@
 using System.Text;
 using MainframeEngine;
 using MainframeEngine.UI.Rml;
+using MainframeHarness.Core.Claude;
 using MainframeHarness.Core.Terminal;
 
 namespace MainframeHarness.Ui;
@@ -49,6 +50,11 @@ internal sealed partial class HarnessUi
             ApplyViewState();
             if (CurrentTerminal is { } t) EnsureShell(t);
             FocusTerminal();
+        });
+        on("claude-login", _ =>
+        {
+            _actions["show-terminal"](null);
+            CurrentTerminal?.Shell?.Write(AuthError.LoginCommand + "\n");
         });
         on("term-focus", _ => FocusTerminal());
         on("term-restart", _ => { if (CurrentTerminal is { } t) RestartShell(t); FocusTerminal(); });
