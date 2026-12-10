@@ -137,6 +137,49 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 .w, .c { cursor: text; }
 .w.sel, .c.sel { background-color: #1d4ed8; color: #ffffff; }
 .msg-thinking { margin-bottom: 10dp; color: #6b7280; font-style: italic; }
+#working { display: flex; align-items: center; margin-bottom: 10dp; color: #6b7280; font-style: italic; }
+#working-text { flex: 1 1 auto; }
+/* The robot at its desk: a 48 x 32dp scene of boxes. Arms sit in a .tap wrapper, so the tap's translate and the arm's
+   own rotation are separate transforms. */
+#robot { position: relative; width: 48dp; height: 32dp; margin-right: 10dp; flex: 0 0 auto; }
+#robot div { position: absolute; }
+#robot .desk { left: 20dp; top: 26dp; width: 27dp; height: 1.5dp; border-radius: 1dp; background-color: #4b5263; }
+#robot .leg { top: 27dp; width: 1.5dp; height: 4dp; background-color: #4b5263; }
+#robot .l1 { left: 23dp; } #robot .l2 { left: 43dp; }
+#robot .crt { left: 35dp; top: 10dp; width: 11dp; height: 13dp; border-radius: 2dp; background-color: #9aa1b0; }
+#robot .screen { left: 36dp; top: 11.5dp; width: 7dp; height: 9dp; border-radius: 1dp; background-color: #121418; }
+#robot .stand { left: 38dp; top: 23dp; width: 5dp; height: 3dp; background-color: #6b7280; }
+#robot .code { left: 37dp; height: 1dp; background-color: #f59e0b; transform-origin: left center; animation: 2.4s linear infinite robot-type; }
+#robot .c1 { top: 13.5dp; width: 5dp; }
+#robot .c2 { top: 15.7dp; width: 3dp; animation: 2.4s 0.5s linear infinite robot-type; }
+#robot .c3 { top: 17.9dp; width: 4dp; animation: 2.4s 1s linear infinite robot-type; }
+#robot .kbd { left: 24dp; top: 24dp; width: 10dp; height: 2dp; border-radius: 1dp; background-color: #9aa1b0; }
+#robot .key { top: 21dp; width: 1.6dp; height: 1.6dp; border-radius: 0.4dp; background-color: #f59e0b; animation: 0.84s quadratic-out infinite robot-key; }
+#robot .k1 { left: 25.5dp; }
+#robot .k2 { left: 28.5dp; background-color: #e6e8ee; animation: 0.84s 0.28s quadratic-out infinite robot-key; }
+#robot .k3 { left: 31.5dp; animation: 0.84s 0.56s quadratic-out infinite robot-key; }
+#robot .chair { background-color: #4b5263; border-radius: 1dp; }
+#robot .back { left: 4dp; top: 20dp; width: 1.5dp; height: 8.5dp; }
+#robot .seat { left: 4dp; top: 27.5dp; width: 11dp; height: 1.5dp; }
+#robot .post { left: 9dp; top: 28dp; width: 1.5dp; height: 3.5dp; }
+#robot .body { left: 10dp; top: 17dp; width: 7dp; height: 8.5dp; border-radius: 2dp; background-color: #c9cedb; }
+#robot .head { left: 6dp; top: 0dp; width: 14dp; height: 15.5dp; transform-origin: center bottom; animation: 0.28s sine-in-out infinite alternate robot-nod; }
+#robot .ant { left: 5.4dp; top: 1.6dp; width: 1.2dp; height: 2dp; background-color: #c9cedb; }
+#robot .bulb { left: 4.8dp; top: 0dp; width: 2.4dp; height: 2.4dp; border-radius: 1.2dp; background-color: #f59e0b; animation: 1.1s linear infinite robot-blink; }
+#robot .skull { left: 0dp; top: 3.5dp; width: 14dp; height: 12dp; border-radius: 3.5dp; background-color: #c9cedb; }
+#robot .eye { left: 7.4dp; top: 6.4dp; width: 5.2dp; height: 5.2dp; border-radius: 2.6dp; background-color: #121418; }
+#robot .pupil { left: 9.8dp; top: 7.6dp; width: 2dp; height: 2dp; border-radius: 1dp; background-color: #f59e0b; }
+#robot .mouth { left: 9dp; top: 12.5dp; width: 4dp; height: 1dp; border-radius: 0.5dp; background-color: #6b7280; }
+#robot .tap { left: 15dp; top: 19dp; width: 17dp; height: 2dp; animation: 0.14s sine-in-out infinite alternate robot-tap; }
+#robot .t2 { animation: 0.14s 0.14s sine-in-out infinite alternate robot-tap; }
+#robot .arm { left: 0dp; top: 0dp; height: 1.8dp; border-radius: 0.9dp; transform-origin: left center; }
+#robot .a1 { width: 11.5dp; background-color: #e6e8ee; transform: rotate(17.6deg); }
+#robot .a2 { width: 16.4dp; background-color: #9aa1b0; transform: rotate(12.3deg); }
+@keyframes robot-tap { from { transform: translateY(0dp); } to { transform: translateY(-2.5dp); } }
+@keyframes robot-nod { from { transform: rotate(0deg); } to { transform: rotate(4deg); } }
+@keyframes robot-blink { 0%, 60% { opacity: 1; } 61%, 100% { opacity: 0.15; } }
+@keyframes robot-type { 0% { transform: scaleX(0); } 70%, 100% { transform: scaleX(1); } }
+@keyframes robot-key { from { transform: translateY(0dp); opacity: 1; } to { transform: translateY(-7dp); opacity: 0; } }
 .tools { background-color: #121418; border: 1dp #2c3039; border-radius: 8dp; padding: 8dp 12dp; margin-bottom: 12dp; font-family: "JetBrains Mono"; font-size: 12dp; }
 .tool { padding: 2dp 0dp; color: #c9cedb; cursor: pointer; }
 .tool .st { width: 16dp; }
@@ -391,7 +434,7 @@ table.md-table thead td { font-weight: bold; }
 #term-capture { position: absolute; left: 0dp; bottom: 0dp; width: 1dp; height: 1dp; opacity: 0; }
 
 /* Last, and id-qualified: RmlUi has no !important, and id rules that set display would beat a bare class. */
-.hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #composer-files.hidden, #composer-queue.hidden, #slash-menu.hidden, #side-term.hidden, #model-menu.hidden, #workspace-menu.hidden, #settings-backdrop.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #answer-bar.hidden, #lightbox-backdrop.hidden, #side-docs.hidden, #side-flow.hidden, #side-session.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden, #transcript-text.hidden { display: none; }
+.hidden, .row.hidden, .col.hidden, .btn.hidden, #commit-box.hidden, #composer-files.hidden, #composer-queue.hidden, #slash-menu.hidden, #side-term.hidden, #model-menu.hidden, #workspace-menu.hidden, #settings-backdrop.hidden, #dialog-backdrop.hidden, #dialog-input.hidden, #doc-head.hidden, #doc-view.hidden, #git-view.hidden, #jump-results.hidden, #main-view.hidden, #output-panel.hidden, #permission-bar.hidden, #answer-bar.hidden, #lightbox-backdrop.hidden, #side-docs.hidden, #side-flow.hidden, #side-session.hidden, #side-panel.hidden, #sidebar.hidden, #transcript-wrap.hidden, #transcript-text.hidden, #working.hidden { display: none; }
 .proj .pname { margin-right: 14dp; }
 .proj .dot { position: absolute; right: 10dp; top: 12dp; margin-left: 0dp; }
 .empty-title { display: block; padding: 40dp 0dp 16dp 0dp; text-align: center; color: #9aa1b0; font-size: 14dp; }

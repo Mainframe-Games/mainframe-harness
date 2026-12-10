@@ -52,7 +52,7 @@
       </div>
       <div id="doc-view" class="hidden"></div>
 
-      <div id="transcript-wrap"><div id="transcript"></div></div>
+      <div id="transcript-wrap"><div id="transcript"></div><div id="working" class="hidden"><div id="robot"></div><div id="working-text"></div></div><div id="transcript-end"></div></div>
       <textarea id="transcript-text" class="hidden"></textarea>
       <div id="permission-bar" class="row hidden"></div>
       <div id="answer-bar" class="row hidden"></div>
