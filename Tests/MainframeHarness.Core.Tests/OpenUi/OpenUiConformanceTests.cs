@@ -58,6 +58,32 @@ public sealed partial class OpenUiConformanceTests
         }
     }
 
+    public static TheoryData<string> StreamedCases()
+    {
+        var data = new TheoryData<string>();
+        foreach (var file in Directory.GetFiles(Root, "chunks.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+            data.Add(Path.GetRelativePath(Root, Path.GetDirectoryName(file)!));
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(StreamedCases))]
+    public void Streaming(string name)
+    {
+        // Every prefix evaluates without a fatal error, and the finished stream equals parsing the whole text.
+        var chunks = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(Path.Combine(Root, name, "chunks.json")))!;
+        var stream = new OuiStreamParser();
+        foreach (var c in chunks)
+        {
+            var partial = OuiEvaluator.Evaluate(stream.Push(c), Library(), streaming: true);
+            Assert.False(partial.Fatal, $"fatal after {c}: {string.Join(", ", partial.Errors.Select(e => e.Code))}");
+        }
+        var streamed = Evaluate(stream.End());
+        var batch = Evaluate(OuiProgram.Parse(string.Concat(chunks)));
+        Assert.True(DeepEquals(Canon(batch.Root), Canon(streamed.Root)));
+        Assert.Equal(batch.Errors.Select(e => e.Code).Order(), streamed.Errors.Select(e => e.Code).Order());
+    }
+
     [Fact]
     public void ValidationRules()
     {

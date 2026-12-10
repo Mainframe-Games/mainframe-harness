@@ -138,6 +138,13 @@ UI; they are not considered because the point is to run on the engine.
   session ids. The transcript follows the newest output while it is parked at the end; scroll up and it holds that
   view, and the waiting output lands when it is scrolled back to the end (replacing the RML resets RmlUi's scroll, so
   streaming lays the new content out and scrolls inside the same frame, before it is drawn).
+- **Generative UI:** a reply can hold ` ```openui ` blocks in OpenUI Lang 1.0, drawn as live RML from a 16-component
+  library: layout, text, tables, tags, progress, buttons and form inputs. `Core/OpenUi` is a C# port of the language
+  that passes the spec's conformance fixtures; `OpenUiPrompt` tells Claude about the library through
+  `--append-system-prompt`, generated from the same definition the renderer draws. A button's `@ToAssistant` goes
+  through `ClaudeSession.Send` (queued mid-turn like a typed message), `@OpenUrl` opens http and https only, and only
+  the newest reply's blocks are live. `$state` is in memory. Settings › Generative UI turns it off. Design:
+  [openui](openui.md).
 - **Permissions:** the session's permission mode is chosen in the composer (passed as `--permission-mode`). Prompts that
   still need an answer come through `--permission-prompt-tool stdio`, no MCP server: the CLI writes a
   `control_request` (subtype `can_use_tool`: `tool_name`, `input`, `description`, `permission_suggestions`,

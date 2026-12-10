@@ -1,6 +1,6 @@
-# Proposal: OpenUI in session replies
+# OpenUI in session replies
 
-**Status:** accepted (2026-12-10)
+**Status:** built (2026-12-10), from the proposal accepted that day; log: [[logs/2026-12-10-openui|log]]
 **Milestone:** none
 
 ## Problem
@@ -44,8 +44,8 @@ When **Settings › Sessions › Generative UI** is on (default on, `HarnessSett
 - the rules: write OpenUI only inside a fenced ` ```openui ` block, only when UI serves better than prose (a choice, a
   table, a status, a form), and keep everything else markdown.
 
-The prompt goes on every process start, `--resume` included, so a toggle change applies from the session's next start
-(a new session, or the next resume after a restart). The prompt is generated from the library definition, so the
+The prompt goes on every process start, `--resume` included. A toggle change updates every open session's options, so
+its process restarts (with `--resume`) at its next message and the change applies from there. The prompt is generated from the library definition, so the
 components Claude is told about and the ones the renderer draws cannot drift apart.
 
 ### Where a block renders
@@ -83,9 +83,13 @@ the block's current `$state` values, one `name: value` line each, so a small for
 
 ### Interaction
 
-Clicks route like the rest of the UI: `data-action="oui"` with `data-arg="<item>:<block>:<node>"`. Each rendered
-block keeps an `OuiInstance` (the program and its `$state`) on the session, keyed by transcript item and block index.
-A state change re-renders that block only, through `SetRml`.
+Clicks route like the rest of the UI: `data-action="oui"` with `data-arg="<item>:<block>:<node>"`; inputs carry the
+same key in `data-oui`, read in the window's `change` handler. Each rendered block keeps an `OuiInstance` (the program,
+its `$state` and its form fields) on the session, keyed by transcript item and block index. A state change redraws
+that block's own element on the next frame (`TickOpenUi`), not the transcript, so the scroll position stays. A text
+field redraws on Return only: redrawing it while it is typed in would take its focus. The newest reply is every item
+after the last user message. A click's events go through `OuiHost.Deliver`: `continue_conversation` through
+`ClaudeSession.Send`, `open_url` back to the window when it is http or https.
 
 ### Edge cases
 
@@ -119,7 +123,7 @@ Core (`Tests/MainframeHarness.Core.Tests/OpenUi/`):
   an error line with the spec error code. Test: `OpenUiRmlTests.ParseErrorShowsSource`.
 - Given `root = Card([Foo("x"), Text("ok")])`, when it is rendered, then `Foo` is an `unknown: Foo` chip and `ok` is
   drawn. Test: `OpenUiRmlTests.UnknownComponentIsChip`.
-- Given each of the 16 components with its prompt example, when it is rendered, then the RML matches its snapshot.
+- Given each of the 16 components with its prompt example, when it is rendered, then the RML holds that component's markup (asserted per component, no snapshot files).
   Test: `OpenUiRmlTests.Component`.
 - Given a text containing `<script>` and `&` in a `Text`, `Header` and `Table` cell, when rendered, then they are
   escaped. Test: `OpenUiRmlTests.EscapesText`.
@@ -129,10 +133,10 @@ Core (`Tests/MainframeHarness.Core.Tests/OpenUi/`):
 - Given a block in a reply that is not the newest, when it is rendered, then every input and button carries
   `disabled` and no `data-action`. Test: `OpenUiRmlTests.StaleBlockIsDisabled`.
 - Given a working session, when a block's `@ToAssistant` fires, then the message is in `Queued` and is sent when the
-  turn ends. Test: `ClaudeSessionTests.OpenUiMessageQueuesMidTurn`.
+  turn ends. Test: `SessionTests.OpenUiMessageQueuesMidTurn`.
 - Given `@OpenUrl("file:///etc/passwd")`, when it fires, then nothing opens. Test: `OuiInstanceTests.OpenUrlHttpOnly`.
 - Given `GenerativeUi` on, when `BuildArgs` runs, then the args hold `--append-system-prompt` with the generated text;
-  given it off, then they do not. Test: `ClaudeSessionTests.BuildArgsGenerativeUi`.
+  given it off, then they do not. Test: `SessionTests.BuildArgsGenerativeUi`.
 - Given the harness library, when the prompt is built, then every component in the library is named in it, with its
   parameters in order. Test: `OpenUiPromptTests.NamesEveryComponent`.
 - Given `GenerativeUi` off, when assistant text holds a ` ```openui ` block, then it renders as a code block. Test:
@@ -147,27 +151,27 @@ Core (`Tests/MainframeHarness.Core.Tests/OpenUi/`):
   and a stale disabled block, looked at in each of the five themes.
 - No per-frame cost: blocks render only when their text or state changes, through `SetRml`.
 
-## Human checklist
+## Changes from the proposal
 
-- [ ] In a real session, Claude answers a choice with a block, and a button click lands in the session as a message.
-- [ ] A small form (`TextInput` + `Button`) sends the typed value.
-- [ ] The blocks read well in all five themes and at narrow widths.
-- [ ] With the toggle off, a new session gets no extra prompt and its replies look as they do today.
-- [ ] Claude writes blocks only when they help, not for every reply (prompt tuning).
-
-## Task list
-
-- [ ] Phase 1, the language: lexer, parser, stream parser, evaluator, the copied fixtures passing.
-- [ ] Phase 2, rendering: `OuiLibrary`, the 16 components, `OpenUiRml`, `OpenUiBlocks.Split`, the edge-case rules.
-- [ ] Phase 3, the session: `OuiInstance`, click routing, `@ToAssistant` and queueing, `@OpenUrl`, the stale rule.
-- [ ] Phase 4, the prompt: `OpenUiPrompt`, the Settings toggle, `BuildArgs`, the transcript screenshot, the human
-  checks.
-- [ ] Docs: `harness.md` (Sessions), the README, the docs site.
-
-## Open questions
-
-- **Fixture coverage.** Which fixtures use `Query`/`Mutation` is known only once they are copied; spec §3.5 says
-  `@Each` has no fixtures, so it gets tests of its own. Answered in phase 1.
+- **Toggle timing.** A Settings change updates every open session's options, so its process restarts (with
+  `--resume`) at the next message; the proposal had it wait for the session's next start.
+- **Redraws wait a frame.** RmlUi reports a `<select>`'s value while it builds the element; redrawing the block inside
+  that event freed the element under it and crashed the app. `OuiInstance.Input` also reports whether anything
+  changed, so a rebuild cannot loop.
+- **Names.** The library is `OuiLibrary.Harness` (no `OpenUiLibrary` class); escaping is `MarkdownToRml.Escape`
+  (`Markup` lives in the app, which Core cannot reach); the session tests are in `SessionTests`, as the existing
+  class is named.
+- **Component checks.** `OpenUiRmlTests.Component` asserts each component's key markup instead of keeping snapshot
+  files. `Card` takes a title first (the spec puts required arguments before optional ones); an untitled card
+  passes `""`.
+- **Placeholders.** The evaluator gained a `placeholders` mode (spec §10's host hook): an unknown component or an
+  inline `Query` stays in the tree as a placeholder the renderer draws, instead of being dropped.
+- **Interaction fixtures.** The spec's level-2 `interactions.json` cases run too (`OuiInstanceTests.Fixture`), 10 of
+  12: the two that need a tool to answer are listed in the test.
+- **The prompt** adds one rule after a real turn answered a choice in prose: when Claude ends on a choice, each
+  option is a Button.
+- **`--transcript <file.jsonl>`** opens a stored session file without starting `claude`, for the screenshots and
+  `just screenshots`.
 
 ## Related
 
