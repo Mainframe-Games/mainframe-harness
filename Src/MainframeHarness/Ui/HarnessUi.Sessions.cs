@@ -791,13 +791,14 @@ internal sealed partial class HarnessUi
         SetHidden("working", !typing && _robotDemo is null);
         if (typing)
         {
-            SetRml("robot", RobotRml(RobotMode(active!)));
-            SetRml("working-text", WorkingLine(active!));
+            var (mode, verb, tool) = Activity(active!);
+            SetRml("robot", RobotRml(mode));
+            SetRml("working-text", WorkingLine(active!, verb, tool));
         }
         else
         {
             SetRml("robot", _robotDemo is null ? "" : RobotRml(_robotDemo));
-            SetRml("working-text", Markup.E(_robotDemo ?? ""));
+            SetRml("working-text", _robotDemo is null ? "" : RobotWord(_robotDemo) + Clock(11_000)); // a sample clock, as a turn shows
         }
         if (!holding && (force || active != _renderedSession || active is not null && active.Version != _renderedVersion))
         {
@@ -1019,53 +1020,52 @@ internal sealed partial class HarnessUi
         "</div>";
 
     /// <summary>
-    /// Which animation fits what the turn is doing: typing (edits, writing the answer), reading (files, searches of
-    /// the code), searching the web, running a command or another tool, waiting on an agent, or thinking.
+    /// What the turn is doing right now, as the robot's animation and the word beside it. Both come from here, so
+    /// the word always names what the animation shows: the running tool, else writing the answer, else thinking
+    /// (nothing back yet, or a tool just finished and the model has not answered).
     /// </summary>
-    private static string RobotMode(ClaudeSession s)
+    private static (string Mode, string Verb, TranscriptItem? Tool) Activity(ClaudeSession s)
     {
         if (s.Items.LastOrDefault(i => i is { Kind: TranscriptKind.Tool, ToolStatus: ToolStatus.Running }) is { } tool)
-            return tool.ToolName switch
-            {
-                "Read" or "Glob" or "Grep" or "NotebookRead" => "read",
-                "Edit" or "MultiEdit" or "Write" or "NotebookEdit" => "type",
-                "WebFetch" or "WebSearch" => "search",
-                "Task" or "Agent" => "wait",
-                _ => "run",
-            };
-        return s.Items.LastOrDefault(i => i.Kind is TranscriptKind.Assistant or TranscriptKind.Thinking or TranscriptKind.User)?.Kind
-            is TranscriptKind.Assistant ? "type" : "think";
-    }
-
-    /// <summary>
-    /// What the turn is doing right now, instead of a bare "Working…": the tool it is waiting on, or whether it is
-    /// thinking or writing, and how long it has been at it.
-    /// </summary>
-    private static string WorkingLine(ClaudeSession s)
-    {
-        var clock = s.TurnStarted is { } started
-            ? $"<span class=\"dim\"> · {TurnSummary.Elapsed((long)(DateTimeOffset.UtcNow - started).TotalMilliseconds)}</span>"
-            : "";
-        if (s.Items.LastOrDefault(i => i is { Kind: TranscriptKind.Tool, ToolStatus: ToolStatus.Running }) is { } tool)
-            return $"{ToolVerb(tool)} <b>{Markup.E(tool.ToolName ?? "")}</b> {Markup.E(Markup.Trim(ToolArg(tool), 80))}{clock}";
-        return s.Items.LastOrDefault(i => i.Kind is TranscriptKind.Assistant or TranscriptKind.Thinking or TranscriptKind.User)?.Kind switch
         {
-            TranscriptKind.Assistant => "Writing" + clock,
-            TranscriptKind.Thinking => "Thinking" + clock,
-            _ => "Working" + clock,
-        };
+            var (mode, verb) = tool.ToolName switch
+            {
+                "Read" or "Glob" or "Grep" or "NotebookRead" => ("read", "Reading"),
+                "Edit" or "MultiEdit" or "Write" or "NotebookEdit" => ("type", "Editing"),
+                "WebFetch" or "WebSearch" => ("search", "Searching"),
+                "Task" or "Agent" => ("wait", "Waiting on"),
+                "Bash" => ("run", tool.Background ? "Started" : "Running"),
+                "Skill" => ("run", "Using"),
+                _ => ("run", "Calling"),
+            };
+            return (mode, verb, tool);
+        }
+        return s.Items.LastOrDefault(i => i.Kind is TranscriptKind.Assistant or TranscriptKind.Thinking
+                or TranscriptKind.User or TranscriptKind.Tool)?.Kind
+            is TranscriptKind.Assistant ? ("type", "Writing", null) : ("think", "Thinking", null);
     }
 
-    private static string ToolVerb(TranscriptItem tool) => tool.ToolName switch
+    /// <summary>The word for a robot mode shown without a turn (<c>--action robot:&lt;mode&gt;</c>).</summary>
+    private static string RobotWord(string mode) => mode switch
     {
-        "Bash" => tool.Background ? "Started" : "Running",
-        "Read" or "Glob" or "Grep" or "NotebookRead" => "Reading",
-        "Edit" or "MultiEdit" or "Write" or "NotebookEdit" => "Editing",
-        "WebFetch" or "WebSearch" => "Searching",
-        "Task" or "Agent" => "Waiting on",
-        "Skill" => "Using",
-        _ => "Calling",
+        "type" => "Writing",
+        "read" => "Reading",
+        "search" => "Searching",
+        "run" => "Running",
+        "wait" => "Waiting",
+        _ => "Thinking",
     };
+
+    /// <summary>The working line's text: the activity's word, the tool and its argument, and the turn's clock.</summary>
+    private static string WorkingLine(ClaudeSession s, string verb, TranscriptItem? tool)
+    {
+        var clock = s.TurnStarted is { } started ? Clock((long)(DateTimeOffset.UtcNow - started).TotalMilliseconds) : "";
+        return tool is null
+            ? verb + clock
+            : $"{verb} <b>{Markup.E(tool.ToolName ?? "")}</b> {Markup.E(Markup.Trim(ToolArg(tool), 80))}{clock}";
+    }
+
+    private static string Clock(long milliseconds) => $"<span class=\"dim\"> · {TurnSummary.Elapsed(milliseconds)}</span>";
 
     private List<string> _shots = [];
     private int _shot;
