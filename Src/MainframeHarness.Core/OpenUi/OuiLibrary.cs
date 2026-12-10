@@ -29,6 +29,19 @@ public sealed partial class OuiLibrary
     public Dictionary<string, OuiFunctionDef> Functions { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, OuiFunctionDef> Actions { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>One example program per component, for the prompt (a harness extension of the LibrarySpec).</summary>
+    public Dictionary<string, string> Examples { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The v1 library of session replies: 16 components (docs/design/openui.md).</summary>
+    public static OuiLibrary Harness => HarnessLibrary.Value;
+
+    private static readonly Lazy<OuiLibrary> HarnessLibrary = new(() =>
+    {
+        using var stream = typeof(OuiLibrary).Assembly.GetManifestResourceStream("harness-library.json")!;
+        using var reader = new StreamReader(stream);
+        return FromJson(reader.ReadToEnd());
+    });
+
     /// <summary>Implementations of the custom functions, keyed by name; each receives its arguments by param name.</summary>
     public Dictionary<string, Func<IReadOnlyDictionary<string, object?>, object?>> FunctionImpls { get; } = new(StringComparer.Ordinal);
 
@@ -64,6 +77,9 @@ public sealed partial class OuiLibrary
                     returns, signature, description);
             }
         }
+        if (spec.TryGetProperty("examples", out var examples))
+            foreach (var x in examples.EnumerateObject())
+                lib.Examples[x.Name] = x.Value.GetString() ?? "";
         return lib;
     }
 

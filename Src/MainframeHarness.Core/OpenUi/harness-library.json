@@ -1,0 +1,218 @@
+{
+  "id": "mainframe-harness",
+  "version": "1.0.0",
+  "root": "Stack",
+  "schema": {
+    "properties": {
+      "Stack": { "$ref": "#/$defs/Stack" },
+      "Row": { "$ref": "#/$defs/Row" },
+      "Card": { "$ref": "#/$defs/Card" },
+      "Separator": { "$ref": "#/$defs/Separator" },
+      "Header": { "$ref": "#/$defs/Header" },
+      "Text": { "$ref": "#/$defs/Text" },
+      "Code": { "$ref": "#/$defs/Code" },
+      "Callout": { "$ref": "#/$defs/Callout" },
+      "Tag": { "$ref": "#/$defs/Tag" },
+      "Table": { "$ref": "#/$defs/Table" },
+      "List": { "$ref": "#/$defs/List" },
+      "Progress": { "$ref": "#/$defs/Progress" },
+      "Button": { "$ref": "#/$defs/Button" },
+      "TextInput": { "$ref": "#/$defs/TextInput" },
+      "Select": { "$ref": "#/$defs/Select" },
+      "Checkbox": { "$ref": "#/$defs/Checkbox" }
+    },
+    "$defs": {
+      "Stack": {
+        "type": "object",
+        "description": "Lays out children top to bottom",
+        "properties": {
+          "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Stack" }, { "$ref": "#/$defs/Row" }, { "$ref": "#/$defs/Card" }, { "$ref": "#/$defs/Separator" }, { "$ref": "#/$defs/Header" }, { "$ref": "#/$defs/Text" }, { "$ref": "#/$defs/Code" }, { "$ref": "#/$defs/Callout" }, { "$ref": "#/$defs/Tag" }, { "$ref": "#/$defs/Table" }, { "$ref": "#/$defs/List" }, { "$ref": "#/$defs/Progress" }, { "$ref": "#/$defs/Button" }, { "$ref": "#/$defs/TextInput" }, { "$ref": "#/$defs/Select" }, { "$ref": "#/$defs/Checkbox" }] } },
+          "gap": { "type": "string", "enum": ["small", "medium", "large"] }
+        },
+        "required": ["children"]
+      },
+      "Row": {
+        "type": "object",
+        "description": "Lays out children side by side, wrapping when narrow",
+        "properties": {
+          "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Stack" }, { "$ref": "#/$defs/Row" }, { "$ref": "#/$defs/Card" }, { "$ref": "#/$defs/Separator" }, { "$ref": "#/$defs/Header" }, { "$ref": "#/$defs/Text" }, { "$ref": "#/$defs/Code" }, { "$ref": "#/$defs/Callout" }, { "$ref": "#/$defs/Tag" }, { "$ref": "#/$defs/Table" }, { "$ref": "#/$defs/List" }, { "$ref": "#/$defs/Progress" }, { "$ref": "#/$defs/Button" }, { "$ref": "#/$defs/TextInput" }, { "$ref": "#/$defs/Select" }, { "$ref": "#/$defs/Checkbox" }] } },
+          "align": { "type": "string", "enum": ["start", "center", "end", "between"] }
+        },
+        "required": ["children"]
+      },
+      "Card": {
+        "type": "object",
+        "description": "A bordered panel with a title",
+        "properties": {
+          "title": { "type": "string" },
+          "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Stack" }, { "$ref": "#/$defs/Row" }, { "$ref": "#/$defs/Card" }, { "$ref": "#/$defs/Separator" }, { "$ref": "#/$defs/Header" }, { "$ref": "#/$defs/Text" }, { "$ref": "#/$defs/Code" }, { "$ref": "#/$defs/Callout" }, { "$ref": "#/$defs/Tag" }, { "$ref": "#/$defs/Table" }, { "$ref": "#/$defs/List" }, { "$ref": "#/$defs/Progress" }, { "$ref": "#/$defs/Button" }, { "$ref": "#/$defs/TextInput" }, { "$ref": "#/$defs/Select" }, { "$ref": "#/$defs/Checkbox" }] } }
+        },
+        "required": ["title", "children"]
+      },
+      "Separator": {
+        "type": "object",
+        "description": "A horizontal rule",
+        "properties": {}
+      },
+      "Header": {
+        "type": "object",
+        "description": "A title with an optional subtitle",
+        "properties": {
+          "title": { "type": "string" },
+          "subtitle": { "type": "string" }
+        },
+        "required": ["title"]
+      },
+      "Text": {
+        "type": "object",
+        "description": "A paragraph; markdown inside (bold, italic, code, links, lists)",
+        "properties": {
+          "text": { "type": "string" },
+          "variant": { "type": "string", "enum": ["body", "muted", "small"] }
+        },
+        "required": ["text"]
+      },
+      "Code": {
+        "type": "object",
+        "description": "A block of code or command output, monospaced",
+        "properties": {
+          "code": { "type": "string" },
+          "language": { "type": "string" }
+        },
+        "required": ["code"]
+      },
+      "Callout": {
+        "type": "object",
+        "description": "A highlighted note; markdown inside",
+        "properties": {
+          "text": { "type": "string" },
+          "kind": { "type": "string", "enum": ["info", "warn", "error"] },
+          "title": { "type": "string" }
+        },
+        "required": ["text"]
+      },
+      "Tag": {
+        "type": "object",
+        "description": "A small coloured label, such as a status",
+        "properties": {
+          "text": { "type": "string" },
+          "color": { "type": "string", "enum": ["gray", "blue", "green", "amber", "red"] }
+        },
+        "required": ["text"]
+      },
+      "Table": {
+        "type": "object",
+        "description": "Rows of cells under column headers; a cell is text, a number or a Tag",
+        "properties": {
+          "columns": { "type": "array" },
+          "rows": { "type": "array" }
+        },
+        "required": ["columns", "rows"]
+      },
+      "List": {
+        "type": "object",
+        "description": "A bulleted or numbered list; an item is text (markdown) or a component",
+        "properties": {
+          "items": { "type": "array" },
+          "ordered": { "type": "boolean" }
+        },
+        "required": ["items"]
+      },
+      "Progress": {
+        "type": "object",
+        "description": "A progress bar; value is a percentage from 0 to 100",
+        "properties": {
+          "value": { "type": "number" },
+          "label": { "type": "string" }
+        },
+        "required": ["value"]
+      },
+      "Button": {
+        "type": "object",
+        "description": "A button; with no action, a click sends its label to you as the user's message",
+        "properties": {
+          "label": { "type": "string" },
+          "action": { "$ref": "#/$defs/ActionExpression" },
+          "variant": { "type": "string", "enum": ["primary", "secondary", "danger"] }
+        },
+        "required": ["label"]
+      },
+      "TextInput": {
+        "type": "object",
+        "description": "A one-line text field",
+        "properties": {
+          "name": { "type": "string" },
+          "placeholder": { "type": "string" },
+          "value": { "type": "string" },
+          "rules": { "type": "object" }
+        },
+        "required": ["name"]
+      },
+      "Select": {
+        "type": "object",
+        "description": "A dropdown of options",
+        "properties": {
+          "name": { "type": "string" },
+          "options": { "type": "array" },
+          "value": { "type": "string" }
+        },
+        "required": ["name", "options"]
+      },
+      "Checkbox": {
+        "type": "object",
+        "description": "A labelled checkbox",
+        "properties": {
+          "name": { "type": "string" },
+          "label": { "type": "string" },
+          "value": { "type": "boolean" }
+        },
+        "required": ["name", "label"]
+      },
+      "ActionExpression": {
+        "anyOf": [
+          { "type": "object", "properties": { "type": { "type": "string", "const": "open_url" }, "url": { "type": "string" } }, "required": ["type", "url"] },
+          { "type": "object", "properties": { "type": { "type": "string", "const": "continue_conversation" }, "context": { "type": "string" } }, "required": ["type"] },
+          { "type": "object", "properties": { "type": { "type": "string" }, "params": { "type": "object" } }, "required": ["type"] }
+        ]
+      }
+    }
+  },
+  "components": {
+    "Stack": { "signature": "Stack(children: any[], gap?: \"small\" | \"medium\" | \"large\")", "description": "Lays out children top to bottom" },
+    "Row": { "signature": "Row(children: any[], align?: \"start\" | \"center\" | \"end\" | \"between\")", "description": "Lays out children side by side, wrapping when narrow" },
+    "Card": { "signature": "Card(title: string, children: any[])", "description": "A bordered panel with a title" },
+    "Separator": { "signature": "Separator()", "description": "A horizontal rule" },
+    "Header": { "signature": "Header(title: string, subtitle?: string)", "description": "A title with an optional subtitle" },
+    "Text": { "signature": "Text(text: string, variant?: \"body\" | \"muted\" | \"small\")", "description": "A paragraph; markdown inside (bold, italic, code, links, lists)" },
+    "Code": { "signature": "Code(code: string, language?: string)", "description": "A block of code or command output, monospaced" },
+    "Callout": { "signature": "Callout(text: string, kind?: \"info\" | \"warn\" | \"error\", title?: string)", "description": "A highlighted note; markdown inside" },
+    "Tag": { "signature": "Tag(text: string, color?: \"gray\" | \"blue\" | \"green\" | \"amber\" | \"red\")", "description": "A small coloured label, such as a status" },
+    "Table": { "signature": "Table(columns: string[], rows: any[][])", "description": "Rows of cells under column headers; a cell is text, a number or a Tag" },
+    "List": { "signature": "List(items: any[], ordered?: boolean)", "description": "A bulleted or numbered list; an item is text (markdown) or a component" },
+    "Progress": { "signature": "Progress(value: number, label?: string)", "description": "A progress bar; value is a percentage from 0 to 100" },
+    "Button": { "signature": "Button(label: string, action?: ActionExpression, variant?: \"primary\" | \"secondary\" | \"danger\")", "description": "A button; with no action, a click sends its label to you as the user's message" },
+    "TextInput": { "signature": "TextInput(name: string, placeholder?: string, value?: $binding<string>, rules?: {})", "description": "A one-line text field" },
+    "Select": { "signature": "Select(name: string, options: string[], value?: $binding<string>)", "description": "A dropdown of options" },
+    "Checkbox": { "signature": "Checkbox(name: string, label: string, value?: $binding<boolean>)", "description": "A labelled checkbox" }
+  },
+  "functions": {},
+  "actions": {},
+  "examples": {
+    "Stack": "root = Stack([Header(\"Release\"), Text(\"Ready to tag.\")], \"small\")",
+    "Row": "root = Stack([Row([Button(\"Merge\", null, \"primary\"), Button(\"Wait\")], \"end\")])",
+    "Card": "root = Stack([Card(\"Build\", [Text(\"0 warnings, 312 tests passed.\")])])",
+    "Separator": "root = Stack([Text(\"Above\"), Separator(), Text(\"Below\")])",
+    "Header": "root = Stack([Header(\"Open pull requests\", \"3 waiting for review\")])",
+    "Text": "root = Stack([Text(\"The fix is in **ClaudeSession.cs** at `BuildArgs`.\", \"muted\")])",
+    "Code": "root = Stack([Code(\"just test\", \"bash\")])",
+    "Callout": "root = Stack([Callout(\"CI failed on Linux: `slangc` missing.\", \"error\", \"Build broken\")])",
+    "Tag": "root = Stack([Row([Tag(\"passing\", \"green\"), Tag(\"2 flaky\", \"amber\")])])",
+    "Table": "root = Stack([Table([\"Check\", \"Result\"], [[\"build\", Tag(\"ok\", \"green\")], [\"tests\", Tag(\"3 failed\", \"red\")]])])",
+    "List": "root = Stack([List([\"Read the logs\", \"Fix the parser\", \"Run `just test`\"], true)])",
+    "Progress": "root = Stack([Progress(60, \"Phase 1 of 4\")])",
+    "Button": "root = Stack([Row([Button(\"Ship it\", @ToAssistant(\"Ship it\"), \"primary\"), Button(\"Docs\", @OpenUrl(\"https://example.com/docs\"))])])",
+    "TextInput": "$branch = \"\"\nroot = Stack([TextInput(\"branch\", \"Branch name\", $branch), Button(\"Create\", @ToAssistant(\"Create the branch\"), \"primary\")])",
+    "Select": "$model = \"sonnet\"\nroot = Stack([Select(\"model\", [\"haiku\", \"sonnet\", \"opus\"], $model), Button(\"Use it\", @ToAssistant(\"Switch model\"))])",
+    "Checkbox": "$tests = true\nroot = Stack([Checkbox(\"tests\", \"Run the tests first\", $tests), Button(\"Go\", @ToAssistant(\"Go\"))])"
+  }
+}

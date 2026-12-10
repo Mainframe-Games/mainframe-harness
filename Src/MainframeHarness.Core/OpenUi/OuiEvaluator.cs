@@ -31,11 +31,18 @@ public sealed class OuiEvaluator
     // component props skip it; operators read it as null.
     private static readonly object Omit = new();
 
+    /// <summary>The placeholder type of an unknown component; its <c>name</c> prop holds the name written.</summary>
+    public const string UnknownType = "!Unknown";
+
+    /// <summary>The placeholder type of an inline <c>Query</c> or <c>Mutation</c>.</summary>
+    public const string UnsupportedType = "!Unsupported";
+
     private static readonly IReadOnlyDictionary<string, object?> NoScope = new Dictionary<string, object?>();
 
     private readonly OuiProgram _program;
     private readonly OuiLibrary _lib;
     private readonly bool _streaming;
+    private readonly bool _placeholders;
     private readonly OuiObject _state;
     private readonly IReadOnlyDictionary<string, object?> _queryResults;
     private readonly List<OuiError> _errors = [];
@@ -45,8 +52,10 @@ public sealed class OuiEvaluator
     private string? _statement;
     private bool _inStateDefault;
 
-    private OuiEvaluator(OuiProgram program, OuiLibrary lib, bool streaming, OuiObject state, IReadOnlyDictionary<string, object?>? queryResults)
+    private OuiEvaluator(OuiProgram program, OuiLibrary lib, bool streaming, OuiObject state, IReadOnlyDictionary<string, object?>? queryResults,
+        bool placeholders)
     {
+        _placeholders = placeholders;
         _program = program;
         _lib = lib;
         _streaming = streaming;
@@ -56,11 +65,13 @@ public sealed class OuiEvaluator
 
     /// <summary>Evaluates <paramref name="program"/>. <paramref name="state"/> is the store to use (and fill with
     /// defaults for names it does not hold yet); <paramref name="queryResults"/> holds query results by statement
-    /// name (a query without one reads its defaults).</summary>
+    /// name (a query without one reads its defaults). With <paramref name="placeholders"/>, an unknown component or
+    /// an inline <c>Query</c>/<c>Mutation</c> stays in the tree as <see cref="UnknownType"/> /
+    /// <see cref="UnsupportedType"/> so the host can show a diagnostic (§10) instead of blank space.</summary>
     public static OuiResult Evaluate(OuiProgram program, OuiLibrary library, bool streaming = false, OuiObject? state = null,
-        IReadOnlyDictionary<string, object?>? queryResults = null)
+        IReadOnlyDictionary<string, object?>? queryResults = null, bool placeholders = false)
     {
-        var e = new OuiEvaluator(program, library, streaming, state ?? new OuiObject(), queryResults);
+        var e = new OuiEvaluator(program, library, streaming, state ?? new OuiObject(), queryResults, placeholders);
         return e.Run();
     }
 
@@ -331,14 +342,14 @@ public sealed class OuiEvaluator
             case "Query" or "Mutation":
                 if (valuePosition)
                     Error("inline-reserved", c.Name, null, $"{c.Name} is only valid as the whole right side of a statement");
-                return Omit;
+                return _placeholders ? Placeholder(UnsupportedType, c.Name) : Omit;
             case "Action":
                 return ActionGroup(c, scope);
         }
         if (!_lib.Components.TryGetValue(c.Name, out var def))
         {
             Error("unknown-component", c.Name, null, $"unknown component {c.Name}; available: {string.Join(", ", _lib.Components.Keys)}");
-            return Omit;
+            return _placeholders ? Placeholder(UnknownType, c.Name) : Omit;
         }
         var comp = new OuiComponent(c.Name);
         var dropped = false;
@@ -418,6 +429,13 @@ public sealed class OuiEvaluator
                 Error("type-mismatch", component, $"{path}/{i}", $"\"{path}/{i}\" takes a component");
         }
         return kept;
+    }
+
+    private static OuiComponent Placeholder(string type, string name)
+    {
+        var p = new OuiComponent(type);
+        p.Props["name"] = name;
+        return p;
     }
 
     private OuiAction ActionGroup(OuiCall c, IReadOnlyDictionary<string, object?> scope)
