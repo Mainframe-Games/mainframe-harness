@@ -189,11 +189,16 @@ public sealed class PtyShell : IDisposable
             {
                 _output.Enqueue(buffer.AsSpan(0, n).ToArray());
                 Interlocked.Exchange(ref _lastOutputTicks, Environment.TickCount64);
+                UiWake.Request();
             }
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException)
         {
         }
+
+        // The output closed: wake the UI once the process is reaped too, so that frame sees HasExited.
+        try { _process.WaitForExit(2000); } catch (InvalidOperationException) { }
+        UiWake.Request();
     }
 
     public void Dispose()

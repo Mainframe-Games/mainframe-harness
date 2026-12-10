@@ -263,10 +263,14 @@ public sealed class ClaudeSession : IDisposable
     internal void HandleLine(string line)
     {
         if (StreamJsonParser.Parse(line) is { } ev)
-            queue.Enqueue(ev);
+            HandleEvent(ev);
     }
 
-    internal void HandleEvent(ClaudeEvent ev) => queue.Enqueue(ev);
+    internal void HandleEvent(ClaudeEvent ev)
+    {
+        queue.Enqueue(ev);
+        UiWake.Request();
+    }
 
     private void Apply(ClaudeEvent ev)
     {
@@ -503,11 +507,11 @@ public sealed class ClaudeSession : IDisposable
             while ((line = p.StandardOutput.ReadLine()) is not null)
                 HandleLine(line);
             p.WaitForExit();
-            queue.Enqueue(new ProcessExitedEvent(p, p.ExitCode, string.Join('\n', stderrTail)));
+            HandleEvent(new ProcessExitedEvent(p, p.ExitCode, string.Join('\n', stderrTail)));
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or ObjectDisposedException)
         {
-            queue.Enqueue(new ProcessExitedEvent(p, -1, e.Message));
+            HandleEvent(new ProcessExitedEvent(p, -1, e.Message));
         }
     }
 

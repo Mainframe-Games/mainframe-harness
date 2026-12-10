@@ -11,6 +11,6 @@
 
   <PropertyGroup>
     <!-- The MainframeEngine NuGet package the app builds against. -->
-    <MainframeEngineVersion>1.2.1</MainframeEngineVersion>
+    <MainframeEngineVersion>1.2.2</MainframeEngineVersion>
   </PropertyGroup>
 </Project>
