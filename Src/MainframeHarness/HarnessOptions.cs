@@ -25,7 +25,7 @@ public sealed record HarnessOptions
     /// <summary>A message sent to a new Claude Code session at start (end-to-end checks, README shots).</summary>
     public string? Send { get; init; }
 
-    /// <summary>The model for sessions this run starts (overrides the saved one).</summary>
+    /// <summary>The model for every session this run opens, restored tabs included (overrides the saved one).</summary>
     public string? Model { get; init; }
 
     /// <summary>Only list these project names (README shots show public repositories only).</summary>
