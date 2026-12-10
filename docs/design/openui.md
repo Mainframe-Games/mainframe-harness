@@ -1,6 +1,6 @@
 # Proposal: OpenUI in session replies
 
-**Status:** draft
+**Status:** accepted (2026-12-10)
 **Milestone:** none
 
 ## Problem
@@ -89,8 +89,9 @@ A state change re-renders that block only, through `SetRml`.
 
 ### Edge cases
 
-1. **Streaming:** a block renders as its text arrives; the prefix parse makes every partial program valid. (See Open
-   questions: the harness does not receive text deltas today.)
+1. **Streaming:** v1 renders a block when its assistant message arrives: the harness receives whole messages (it
+   does not pass `--include-partial-messages`). `StreamParser` is built and tested now, so live rendering is a small
+   change once the transcript streams text deltas, which is its own piece of work.
 2. **Bad program:** a block with a fatal parse error renders as a code block with the error line under it.
 3. **Unknown component or wrong arguments:** that node renders as a muted `unknown: Foo` chip; the rest of the block
    renders.
@@ -165,10 +166,6 @@ Core (`Tests/MainframeHarness.Core.Tests/OpenUi/`):
 
 ## Open questions
 
-- **Live streaming.** The harness receives whole assistant messages: it does not pass `--include-partial-messages`, so
-  there are no text deltas for edge case 1 to stream from. Recommendation: v1 renders a block when its message
-  arrives. `StreamParser` is still built and tested against `chunks.json`, so live rendering is a small change once the
-  transcript streams deltas, which would change all text, not only OpenUI, and is its own piece of work. Owner.
 - **Fixture coverage.** Which fixtures use `Query`/`Mutation` is known only once they are copied; spec §3.5 says
   `@Each` has no fixtures, so it gets tests of its own. Answered in phase 1.
 
