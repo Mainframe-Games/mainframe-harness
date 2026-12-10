@@ -115,7 +115,7 @@ public sealed partial class OpenUiRmlTests
     {
         var r = R(OuiLibrary.Harness.Examples["TextInput"], stale: true);
         Assert.DoesNotContain("data-action", r.Rml, StringComparison.Ordinal);
-        Assert.Contains("btn oui-btn disabled primary", r.Rml, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"btn oui-btn disabled\">Create</span>", r.Rml, StringComparison.Ordinal);
         Assert.Contains("disabled=\"disabled\"", r.Rml, StringComparison.Ordinal);
         Assert.Contains("oui oui-stale", r.Rml, StringComparison.Ordinal);
     }

@@ -159,7 +159,7 @@ public static class OpenUiRml
                     var variant = Str(c, "variant") switch { "primary" => " primary", "danger" => " danger", _ => "" };
                     var label = E(Str(c, "label") ?? "");
                     Sb.Append(stale
-                        ? $"<span class=\"btn oui-btn disabled{variant}\">{label}</span>"
+                        ? $"<span class=\"btn oui-btn disabled\">{label}</span>"
                         : $"<span class=\"btn oui-btn{variant}\" data-action=\"oui\" data-arg=\"{Id(c)}\">{label}</span>");
                     break;
                 case "TextInput":

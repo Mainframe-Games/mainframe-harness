@@ -18,6 +18,9 @@ public sealed class OuiComponent(string type)
 {
     public string Type { get; } = type;
     public OuiObject Props { get; } = new();
+
+    /// <summary>The statement this component is the value of, when it is one (the fixtures address nodes by it).</summary>
+    public string? Statement { get; internal set; }
 }
 
 /// <summary>One step of an action: <c>ToAssistant</c>, <c>OpenUrl</c>, <c>Set</c>, <c>Reset</c>, <c>Run</c> or a custom

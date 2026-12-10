@@ -18,6 +18,10 @@ public sealed record HarnessOptions
     /// <summary>Show the newest stored Claude Code session's transcript at start (history only; nothing is sent).</summary>
     public bool LatestSession { get; init; }
 
+    /// <summary>A stored session file (Claude Code's .jsonl) opened as a new session's history at start, without
+    /// starting claude (screenshots and checks of the transcript).</summary>
+    public string? Transcript { get; init; }
+
     /// <summary>A message sent to a new Claude Code session at start (end-to-end checks, README shots).</summary>
     public string? Send { get; init; }
 
@@ -47,6 +51,7 @@ public sealed record HarnessOptions
                 case "--doc": o = o with { Doc = Next() }; break;
                 case "--latest-session": o = o with { LatestSession = true }; break;
                 case "--send": o = o with { Send = Next() }; break;
+                case "--transcript": o = o with { Transcript = Path.GetFullPath(Next()) }; break;
                 case "--model": o = o with { Model = Next() }; break;
                 case "--action": o = o with { Actions = [.. o.Actions, Next()] }; break;
                 case "--show-projects": o = o with { ShowProjects = Next().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) }; break;

@@ -218,7 +218,7 @@ public sealed class OuiEvaluator
                     : st.Expr is OuiCall { Args.Count: >= 3 } q ? Value(Eval(q.Args[2], false, NoScope)) : null,
                 OuiStatementKind.Mutation => _queryResults.TryGetValue(st.Name, out var m) ? m
                     : new OuiObject { ["status"] = "idle", ["data"] = null, ["error"] = null },
-                _ => Eval(st.Expr, true, NoScope),
+                _ => Eval(st.Expr, true, NoScope) is var v && v is OuiComponent { Statement: null } c ? Named(c, st.Name) : v,
             };
         }
         finally
@@ -429,6 +429,20 @@ public sealed class OuiEvaluator
                 Error("type-mismatch", component, $"{path}/{i}", $"\"{path}/{i}\" takes a component");
         }
         return kept;
+    }
+
+    private static OuiComponent Named(OuiComponent c, string statement)
+    {
+        c.Statement = statement;
+        return c;
+    }
+
+    /// <summary>Evaluates one expression against the current state, as an action does when it runs (§6.3).</summary>
+    internal static object? EvaluateExpression(OuiProgram program, OuiLibrary library, OuiObject state, OuiExpr expr,
+        IReadOnlyDictionary<string, object?>? scope)
+    {
+        var e = new OuiEvaluator(program, library, false, state, null, false);
+        return Value(e.Eval(expr, false, scope ?? NoScope));
     }
 
     private static OuiComponent Placeholder(string type, string name)

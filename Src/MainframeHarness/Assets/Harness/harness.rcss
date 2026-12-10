@@ -261,8 +261,10 @@ table.md-table thead td { font-weight: bold; }
 .oui-bar { height: 6dp; border-radius: 3dp; background-color: #262931; }
 .oui-fill { height: 6dp; border-radius: 3dp; background-color: #3b82f6; }
 .oui-btn { margin-left: 0dp; }
+.oui-stack > .oui-btn, .oui-stack > .oui-tag, .oui-stack > .oui-input, .oui-stack > .oui-select { align-self: flex-start; }
 .oui-input { width: 260dp; }
 .oui-select { width: 200dp; margin-right: 0dp; }
+.oui-list .md-bullet { margin-right: 6dp; }
 .oui-check { display: flex; flex-direction: row; align-items: center; }
 .oui-note { font-size: 11dp; font-style: italic; color: #6b7280; }
 .oui-unknown { color: #6b7280; }

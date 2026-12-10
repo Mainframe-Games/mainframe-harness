@@ -1,4 +1,5 @@
 using MainframeHarness.Core.Claude;
+using MainframeHarness.Core.OpenUi;
 
 namespace MainframeHarness.Core.Tests.Claude;
 
@@ -112,6 +113,19 @@ public class SessionTests
         s.HandleLine(Fixtures.ResultOk);
         s.DrainChanges();
         Assert.Equal(["second"], s.Queued);
+    }
+
+    [Fact]
+    public void OpenUiMessageQueuesMidTurn()
+    {
+        // A block's @ToAssistant goes the way a typed message does: queued while the turn runs (openui.md, rule 6).
+        using var s = new ClaudeSession(new ClaudeSessionOptions { ClaudePath = SilentClaude, WorkingDirectory = "/tmp" });
+        s.Send("first");
+        var ui = new OuiInstance("root = Stack([Button(\"Ship it\")])");
+        var button = (OuiComponent)((List<object?>)((OuiComponent)ui.Evaluate().Root!).Props["children"]!)[0]!;
+        var open = OuiHost.Deliver(s, ui.Click(button));
+        Assert.Empty(open);
+        Assert.Equal(["Ship it"], s.Queued);
     }
 
     [Fact]
