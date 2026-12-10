@@ -103,6 +103,8 @@ internal sealed partial class HarnessUi
         on("perm-allow", arg => AnswerPermission(arg, allow: true, always: false));
         on("perm-always", arg => AnswerPermission(arg, allow: true, always: true));
         on("perm-deny", arg => AnswerPermission(arg, allow: false, always: false));
+        on("ask-pick", PickAnswer);
+        on("ask-send", arg => SendAnswers(arg));
         on("select-text", _ => ShowSelectText(!_selectText));
         on("slash-pick", arg =>
         {
@@ -527,6 +529,91 @@ internal sealed partial class HarnessUi
         RenderSessions(force: true);
     }
 
+    // AskUserQuestion: the picks so far for the request on screen, by question index.
+    private string? _picksFor;
+    private readonly Dictionary<int, List<int>> _picks = [];
+
+    private string QuestionsRml(string requestId, IReadOnlyList<UserQuestion> questions)
+    {
+        if (_picksFor != requestId)
+        {
+            _picksFor = requestId;
+            _picks.Clear();
+        }
+
+        var sb = new StringBuilder("<div class=\"col spacer ask\">");
+        for (var q = 0; q < questions.Count; q++)
+        {
+            var question = questions[q];
+            sb.Append("<div class=\"ask-q\">");
+            if (question.Header is { Length: > 0 } header)
+                sb.Append($"<span class=\"chip\">{Markup.E(header)}</span> ");
+            sb.Append(Markup.E(question.Question)).Append(question.MultiSelect ? " <span class=\"dim\">(pick any)</span>" : "")
+              .Append("</div><div class=\"row ask-opts\">");
+            for (var o = 0; o < question.Options.Count; o++)
+            {
+                var option = question.Options[o];
+                var picked = _picks.TryGetValue(q, out var list) && list.Contains(o) ? " primary" : "";
+                var title = option.Description is { Length: > 0 } d ? $" title=\"{Markup.E(d)}\"" : "";
+                sb.Append($"<div class=\"btn{picked}\"{title} {Markup.Act("ask-pick", FormattableString.Invariant($"{requestId}|{q}|{o}"))}>{Markup.E(option.Label)}</div>");
+            }
+
+            sb.Append("</div>");
+        }
+
+        sb.Append("</div>")
+          .Append($"<div class=\"btn\" title=\"Don't answer: Claude goes on without it\" {Markup.Act("perm-deny", requestId)}>Skip</div>");
+        if (NeedsSendButton(questions))
+            sb.Append($"<div class=\"btn primary\" title=\"Send the answers\" {Markup.Act("ask-send", requestId)}>{Markup.Icon("send")}Send</div>");
+        return sb.ToString();
+    }
+
+    // One click answers a lone single-choice question; several questions, or a pick-any one, wait for Send.
+    private static bool NeedsSendButton(IReadOnlyList<UserQuestion> questions) => questions.Count > 1 || questions[0].MultiSelect;
+
+    private void PickAnswer(string? arg)
+    {
+        if (arg?.Split('|') is not [var requestId, var qs, var os] || !int.TryParse(qs, out var q) || !int.TryParse(os, out var o)
+            || _current?.Active?.PendingPermissions.FirstOrDefault(r => r.RequestId == requestId) is not { } request
+            || UserQuestions.From(request) is not { Count: > 0 } questions || q >= questions.Count || o >= questions[q].Options.Count)
+            return;
+        if (_picksFor != requestId)
+        {
+            _picksFor = requestId;
+            _picks.Clear();
+        }
+
+        var list = _picks.TryGetValue(q, out var l) ? l : _picks[q] = [];
+        if (!questions[q].MultiSelect)
+            list.Clear();
+        if (!list.Remove(o))
+            list.Add(o);
+        if (NeedsSendButton(questions))
+            RenderSessions(force: true);
+        else
+            SendAnswers(requestId);
+    }
+
+    private void SendAnswers(string? requestId)
+    {
+        if (requestId is null || _current?.Active is not { } s
+            || s.PendingPermissions.FirstOrDefault(r => r.RequestId == requestId) is not { } request
+            || UserQuestions.From(request) is not { Count: > 0 } questions)
+            return;
+        var answers = new Dictionary<string, string>();
+        for (var q = 0; q < questions.Count; q++)
+        {
+            if (_picksFor == requestId && _picks.TryGetValue(q, out var picked) && picked.Count > 0)
+                answers[questions[q].Question] = string.Join(", ", picked.Order().Select(o => questions[q].Options[o].Label));
+        }
+
+        if (answers.Count == 0)
+            return; // nothing picked yet: Skip is the way to send no answer
+        s.AnswerQuestions(requestId, answers);
+        _picks.Clear();
+        RenderSessions(force: true);
+    }
+
     private void SendComposer()
     {
         if (_current is not { } p)
@@ -716,7 +803,9 @@ internal sealed partial class HarnessUi
         var ask = active?.PendingPermissions.FirstOrDefault();
         var needs = ask is not null || active is { State: SessionState.NeedsYou, PendingPermissionTools.Count: > 0 };
         SetHidden("permission-bar", !needs);
-        if (ask is not null)
+        if (ask is not null && UserQuestions.From(ask) is { Count: > 0 } questions)
+            SetRml("permission-bar", QuestionsRml(ask.RequestId, questions));
+        else if (ask is not null)
         {
             var more = active!.PendingPermissions.Count > 1 ? $" (+{active.PendingPermissions.Count - 1} more)" : "";
             SetRml("permission-bar",

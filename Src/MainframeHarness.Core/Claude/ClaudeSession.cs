@@ -196,7 +196,14 @@ public sealed class ClaudeSession : IDisposable
     /// Answers a pending permission prompt. <paramref name="always"/> also sends the CLI's own suggestion back (such as
     /// "accept edits for this session"), so it stops asking. Unknown ids do nothing.
     /// </summary>
-    public void AnswerPermission(string requestId, bool allow, bool always = false)
+    public void AnswerPermission(string requestId, bool allow, bool always = false) =>
+        Answer(requestId, allow, always, answers: null);
+
+    /// <summary>Answers a pending AskUserQuestion request: allowed, with the picks (question text to label).</summary>
+    public void AnswerQuestions(string requestId, IReadOnlyDictionary<string, string> answers) =>
+        Answer(requestId, allow: true, always: false, answers);
+
+    private void Answer(string requestId, bool allow, bool always, IReadOnlyDictionary<string, string>? answers)
     {
         var index = permissions.FindIndex(r => r.RequestId == requestId);
         if (index < 0)
@@ -206,7 +213,7 @@ public sealed class ClaudeSession : IDisposable
         // The CLI lists this call in the result's permission_denials too; the user already said no to it.
         if (!allow && request.ToolUseId is { } id)
             deniedHere.Add(id);
-        WriteLine(PermissionResponseLine(request, allow, always, interrupt: interrupting));
+        WriteLine(PermissionResponseLine(request, allow, always, interrupt: interrupting, answers));
         if (permissions.Count == 0 && State == SessionState.NeedsYou)
             State = SessionState.Working;
         Version++;
@@ -412,7 +419,8 @@ public sealed class ClaudeSession : IDisposable
         return Encoding.UTF8.GetString(ms.ToArray());
     }
 
-    internal static string PermissionResponseLine(PermissionRequestEvent request, bool allow, bool always, bool interrupt)
+    internal static string PermissionResponseLine(PermissionRequestEvent request, bool allow, bool always, bool interrupt,
+        IReadOnlyDictionary<string, string>? answers = null)
     {
         using var ms = new MemoryStream();
         using (var w = new Utf8JsonWriter(ms))
@@ -426,14 +434,25 @@ public sealed class ClaudeSession : IDisposable
             if (allow)
             {
                 w.WriteString("behavior", "allow");
-                w.WritePropertyName("updatedInput");
+                w.WriteStartObject("updatedInput");
                 if (request.Input.ValueKind == JsonValueKind.Object)
-                    request.Input.WriteTo(w);
-                else
                 {
-                    w.WriteStartObject();
+                    foreach (var prop in request.Input.EnumerateObject())
+                    {
+                        if (answers is null || prop.Name != "answers")
+                            prop.WriteTo(w);
+                    }
+                }
+
+                if (answers is not null)
+                {
+                    w.WriteStartObject("answers");
+                    foreach (var (question, answer) in answers)
+                        w.WriteString(question, answer);
                     w.WriteEndObject();
                 }
+
+                w.WriteEndObject();
 
                 if (always && request.CanAlwaysAllow)
                 {
