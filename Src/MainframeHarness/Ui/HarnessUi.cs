@@ -183,6 +183,7 @@ internal sealed partial class HarnessUi : UiDocument
     private void RegisterActions()
     {
         void On(string name, Action<string?> handler) => _actions[name] = handler;
+        On("robot", mode => _robotDemo = mode); // --action robot:<mode>: the working line's robot, for screenshots
         On("side-tab", arg => { _sideTab = arg ?? "session"; ApplyViewState(); });
         On("refresh-usage", _ => _usageTime = default);
         On("show-git-view", _ =>

@@ -788,10 +788,17 @@ internal sealed partial class HarnessUi
         // replacing the transcript, and the robot's RML is set once per turn, so its animations are not restarted.
         // Empty when idle: an animated element, even a hidden one, keeps the render-on-demand loop drawing.
         var typing = active is { State: SessionState.Working };
-        SetHidden("working", !typing);
-        SetRml("robot", typing ? RobotRml : "");
+        SetHidden("working", !typing && _robotDemo is null);
         if (typing)
+        {
+            SetRml("robot", RobotRml(RobotMode(active!)));
             SetRml("working-text", WorkingLine(active!));
+        }
+        else
+        {
+            SetRml("robot", _robotDemo is null ? "" : RobotRml(_robotDemo));
+            SetRml("working-text", Markup.E(_robotDemo ?? ""));
+        }
         if (!holding && (force || active != _renderedSession || active is not null && active.Version != _renderedVersion))
         {
             _renderedSession = active;
@@ -986,20 +993,49 @@ internal sealed partial class HarnessUi
         return name.Length > 0 && summary.StartsWith(name, StringComparison.Ordinal) ? summary[name.Length..].TrimStart() : summary;
     }
 
+    /// <summary>The robot's mode forced by <c>--action robot:&lt;mode&gt;</c>, so a screenshot can show one without a turn.</summary>
+    private string? _robotDemo;
+
     /// <summary>
-    /// The robot typing at its desk beside the working line: plain boxes placed and animated by harness.rcss (#robot),
-    /// since RmlUi cannot animate the parts of an SVG.
+    /// The robot at its desk beside the working line: plain boxes placed and animated by harness.rcss (#robot), since
+    /// RmlUi cannot animate the parts of an SVG. Every mode's props are here; the mode class shows and moves its own.
     /// </summary>
-    private const string RobotRml =
+    private static string RobotRml(string mode) =>
+        $"<div class=\"bot {mode}\">" +
         "<div class=\"desk\"></div><div class=\"leg l1\"></div><div class=\"leg l2\"></div>" +
         "<div class=\"crt\"></div><div class=\"screen\"></div><div class=\"stand\"></div>" +
         "<div class=\"code c1\"></div><div class=\"code c2\"></div><div class=\"code c3\"></div>" +
+        "<div class=\"bar\"></div><div class=\"prompt\"></div><div class=\"prog\"></div>" +
+        "<div class=\"wd d1\"></div><div class=\"wd d2\"></div><div class=\"wd d3\"></div>" +
         "<div class=\"kbd\"></div><div class=\"key k1\"></div><div class=\"key k2\"></div><div class=\"key k3\"></div>" +
+        "<div class=\"mug\"></div><div class=\"steam s1\"></div><div class=\"steam s2\"></div>" +
         "<div class=\"chair back\"></div><div class=\"chair seat\"></div><div class=\"chair post\"></div>" +
         "<div class=\"body\"></div>" +
+        "<div class=\"sig g1\"></div><div class=\"sig g2\"></div><div class=\"sig g3\"></div>" +
+        "<div class=\"th b1\"></div><div class=\"th b2\"></div><div class=\"th b3\"></div>" +
         "<div class=\"head\"><div class=\"ant\"></div><div class=\"bulb\"></div><div class=\"skull\"></div>" +
         "<div class=\"eye\"></div><div class=\"pupil\"></div><div class=\"mouth\"></div></div>" +
-        "<div class=\"tap t1\"><div class=\"arm a1\"></div></div><div class=\"tap t2\"><div class=\"arm a2\"></div></div>";
+        "<div class=\"tap t1\"><div class=\"arm a1\"></div></div><div class=\"tap t2\"><div class=\"arm a2\"></div></div>" +
+        "</div>";
+
+    /// <summary>
+    /// Which animation fits what the turn is doing: typing (edits, writing the answer), reading (files, searches of
+    /// the code), searching the web, running a command or another tool, waiting on an agent, or thinking.
+    /// </summary>
+    private static string RobotMode(ClaudeSession s)
+    {
+        if (s.Items.LastOrDefault(i => i is { Kind: TranscriptKind.Tool, ToolStatus: ToolStatus.Running }) is { } tool)
+            return tool.ToolName switch
+            {
+                "Read" or "Glob" or "Grep" or "NotebookRead" => "read",
+                "Edit" or "MultiEdit" or "Write" or "NotebookEdit" => "type",
+                "WebFetch" or "WebSearch" => "search",
+                "Task" or "Agent" => "wait",
+                _ => "run",
+            };
+        return s.Items.LastOrDefault(i => i.Kind is TranscriptKind.Assistant or TranscriptKind.Thinking or TranscriptKind.User)?.Kind
+            is TranscriptKind.Assistant ? "type" : "think";
+    }
 
     /// <summary>
     /// What the turn is doing right now, instead of a bare "Working…": the tool it is waiting on, or whether it is
