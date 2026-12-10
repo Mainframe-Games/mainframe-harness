@@ -965,6 +965,8 @@ internal sealed partial class HarnessUi
                     break;
                 case TranscriptKind.Error:
                     sb.Append($"<div class=\"msg-error\">{SelectableRml.Wrap(Markup.E(item.Text), _words)}</div>");
+                    if (AuthError.NeedsLogin(s.Items, i))
+                        sb.Append($"<div class=\"msg-login\"><div class=\"btn primary\" data-action=\"claude-login\" title=\"Runs {AuthError.LoginCommand} in the Terminal tab\">{Markup.Icon("claude", "ic-sm")}Log in</div></div>");
                     break;
             }
         }
