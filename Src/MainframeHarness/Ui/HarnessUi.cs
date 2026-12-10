@@ -79,6 +79,12 @@ internal sealed partial class HarnessUi : UiDocument
             _settings.Model = model;
         if (GetElementById("model-select") is { } modelSelect)
             modelSelect.Value = _settings.Model ?? "";
+        if (_options.Transcript is { } transcript && _current is { } shown)
+        {
+            NewSession(shown.Info.Path, null).LoadHistory(Core.Claude.ClaudeSessionStore.LoadTranscript(transcript));
+            RenderSessions(force: true);
+        }
+
         if (_options.Send is { } send && GetElementById("composer-input") is { } composer)
         {
             composer.Value = send;
@@ -127,6 +133,7 @@ internal sealed partial class HarnessUi : UiDocument
         TickJust();
         TickDictation();
         TickTranscriptScroll();
+        TickOpenUi();
         RenderStatus();
     }
 
@@ -167,6 +174,7 @@ internal sealed partial class HarnessUi : UiDocument
         RegisterTerminalActions(On);
         RegisterLayoutActions(On);
         RegisterThemeActions(On);
+        RegisterOpenUiActions(On);
     }
 
     private void OnClick(RmlEvent e)
@@ -255,6 +263,13 @@ internal sealed partial class HarnessUi : UiDocument
             return;
         }
 
+        if (key is RmlKey.Return or RmlKey.NumpadEnter && e.Target.GetAttribute("data-oui") is { } oui)
+        {
+            OpenUiInput(oui, e.Target, commit: true);
+            e.StopPropagation();
+            return;
+        }
+
         if (targetId == "commit-msg" && key is RmlKey.Return or RmlKey.NumpadEnter)
         {
             Commit();
@@ -315,6 +330,10 @@ internal sealed partial class HarnessUi : UiDocument
                 break;
             case "model-select":
                 OnModelChanged(e.Target.Value ?? "");
+                break;
+            default:
+                if (e.Target.GetAttribute("data-oui") is { } oui)
+                    OpenUiInput(oui, e.Target, commit: false);
                 break;
         }
     }

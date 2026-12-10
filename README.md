@@ -70,6 +70,12 @@ PR and a Finder window. The harness puts all of that behind one project list:
   with its ×.
 - **Attached pictures are drawn in the transcript** under the message that sent them, with the path kept (that is what
   Claude read). Click one to open it full window, and step through every picture the session was sent.
+- **Generative UI:** Claude can answer with [OpenUI](https://github.com/thesysdev/openui) blocks that the harness draws
+  as live UI: cards, tables, status tags, progress, lists, code, buttons and small forms. A button sends its message
+  back to the session, so a choice is one click. It runs on a C# port of OpenUI Lang 1.0 that passes the spec's
+  conformance tests; turn it off in Settings.
+
+  ![A reply with OpenUI blocks: a card, a table of results with status tags, a numbered list and a live form](docs/images/openui.png)
 - **Answer by clicking:** when a reply ends in a question whose answers can be read off it — a list of bold labels, or a
   short yes-or-no — the options appear as buttons above the composer. Anything else is typed, as before.
 

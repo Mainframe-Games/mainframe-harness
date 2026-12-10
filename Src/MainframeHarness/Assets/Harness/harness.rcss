@@ -230,6 +230,46 @@ table.md-table { margin: 6dp 0dp 12dp 0dp; }
 table.md-table td { padding: 4dp 8dp; border-bottom: 1dp #2c3039; }
 table.md-table thead td { font-weight: bold; }
 
+/* OpenUI blocks in session replies (docs/design/openui.md): themed colours and the status hues only. */
+.oui { margin: 4dp 0dp 12dp 0dp; }
+.oui-stack { display: flex; flex-direction: column; gap: 8dp; }
+.oui-stack.oui-gap-small { gap: 4dp; }
+.oui-stack.oui-gap-large { gap: 14dp; }
+.oui-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8dp; }
+.oui-row.oui-align-center { justify-content: center; }
+.oui-row.oui-align-end { justify-content: flex-end; }
+.oui-row.oui-align-between { justify-content: space-between; }
+.oui-card { background-color: #1b1d23; border: 1dp #2c3039; border-radius: 8dp; padding: 10dp 12dp; }
+.oui-card-title { font-weight: bold; margin-bottom: 6dp; }
+.oui-title { font-size: 16dp; font-weight: bold; }
+.oui-subtitle { font-size: 12dp; color: #9aa1b0; margin-top: 2dp; }
+.oui-text .md-p { margin-bottom: 4dp; }
+.oui-text-muted { color: #9aa1b0; }
+.oui-text-small { font-size: 11dp; color: #9aa1b0; }
+.oui-callout { background-color: #1e2128; border-left: 3dp #3b82f6; border-radius: 4dp; padding: 8dp 12dp; }
+.oui-callout.oui-warn { border-left-color: #f59e0b; }
+.oui-callout.oui-error { border-left-color: #f87171; }
+.oui-callout-title { font-weight: bold; margin-bottom: 4dp; }
+.oui-callout .md-p { margin-bottom: 0dp; }
+.oui-tag { display: inline-block; padding: 1dp 7dp; border-radius: 4dp; font-size: 11dp; background-color: #262931; color: #c9cedb; white-space: nowrap; }
+.oui-tag.oui-tag-blue { color: #60a5fa; }
+.oui-tag.oui-tag-green { color: #22c55e; }
+.oui-tag.oui-tag-amber { color: #f59e0b; }
+.oui-tag.oui-tag-red { color: #f87171; }
+.oui-progress-label { display: flex; flex-direction: row; justify-content: space-between; font-size: 12dp; margin-bottom: 4dp; }
+.oui-progress-value { color: #9aa1b0; }
+.oui-bar { height: 6dp; border-radius: 3dp; background-color: #262931; }
+.oui-fill { height: 6dp; border-radius: 3dp; background-color: #3b82f6; }
+.oui-btn { margin-left: 0dp; }
+.oui-stack > .oui-btn, .oui-stack > .oui-tag, .oui-stack > .oui-input, .oui-stack > .oui-select, .oui-stack > .oui-unknown { align-self: flex-start; }
+.oui-input { width: 260dp; }
+.oui-select { width: 200dp; margin-right: 0dp; }
+.oui-list .md-bullet { margin-right: 6dp; }
+.oui-check { display: flex; flex-direction: row; align-items: center; }
+.oui-note { font-size: 11dp; font-style: italic; color: #6b7280; }
+.chip.oui-unknown { color: #6b7280; } /* two classes: the theme layer re-declares .chip after this */
+.oui-fail { font-size: 11dp; color: #f87171; margin: -6dp 0dp 12dp 0dp; }
+
 /* Git view */
 #git-view { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; }
 #git-toolbar { padding: 8dp 14dp; border-bottom: 1dp #2c3039; background-color: #121418; flex: 0 0 auto; }

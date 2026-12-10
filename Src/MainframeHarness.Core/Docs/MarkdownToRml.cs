@@ -30,6 +30,17 @@ public static partial class MarkdownToRml
         }
     }
 
+    /// <summary>Plain text as RML: characters XML cannot hold dropped, markup characters and braces escaped.</summary>
+    public static string Escape(string text) => Esc(Sanitize(text));
+
+    /// <summary>A code block (md-pre), as a fenced block renders.</summary>
+    public static string CodeBlock(string code, string? language)
+    {
+        var sb = new StringBuilder();
+        Pre(sb, FrontMatter.SplitLines(Sanitize(code)), language, "md-pre");
+        return sb.ToString();
+    }
+
     private static string Sanitize(string s)
     {
         var sb = new StringBuilder(s.Length);

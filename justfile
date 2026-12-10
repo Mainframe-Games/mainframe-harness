@@ -37,6 +37,7 @@ screenshots project=(justfile_directory() / "../mainframe-engine"):
     dotnet run --project {{app}} --no-build -- --show-projects {{public}} --project {{project}} --frames 180 --screenshot {{images}}/git-view.png --view git
     dotnet run --project {{app}} --no-build -- --show-projects {{public}} --project {{project}} --frames 180 --screenshot {{images}}/docs-workflow.png --tab flow --doc docs/design/game-ui.md
     dotnet run --project {{app}} --no-build -- --show-projects {{public}} --project {{project}} --frames 180 --screenshot {{images}}/docs-tab.png --tab docs --doc docs/design/navigation.md
+    dotnet run --project {{app}} --no-build -- --show-projects {{public}} --project {{justfile_directory()}} --frames 240 --size 1440x1316 --screenshot {{images}}/openui.png --transcript Tests/MainframeHarness.Core.Tests/OpenUi/openui-transcript.jsonl
 
 # The README's session shot: a real Claude Code turn (haiku, read-only prompt) in this repository
 screenshot-session:

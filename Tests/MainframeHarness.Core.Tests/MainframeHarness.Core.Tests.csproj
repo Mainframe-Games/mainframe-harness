@@ -12,6 +12,11 @@
     <ProjectReference Include="../../Src/MainframeHarness.Core/MainframeHarness.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- OpenUI's conformance fixtures (MIT, OpenUi/fixtures/SOURCE), read from the output folder. -->
+    <None Include="OpenUi/fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="OpenUi/openui-transcript.jsonl" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

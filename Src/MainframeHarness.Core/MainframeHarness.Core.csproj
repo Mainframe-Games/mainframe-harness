@@ -5,6 +5,10 @@
     <RootNamespace>MainframeHarness.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The component library session replies can use (OpenUI LibrarySpec, docs/design/openui.md). -->
+    <EmbeddedResource Include="OpenUi/harness-library.json" LogicalName="harness-library.json" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="MainframeHarness.Core.Tests" />
   </ItemGroup>
 </Project>

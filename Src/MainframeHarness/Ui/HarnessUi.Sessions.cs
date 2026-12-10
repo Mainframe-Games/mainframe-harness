@@ -177,6 +177,7 @@ internal sealed partial class HarnessUi
         ResumeSessionId = resumeId,
         ClaudePath = ToolPath.Resolve("claude"),
         AllowBypassPermissions = _settings.AllowBypassPermissions,
+        AppendSystemPrompt = _settings.GenerativeUi ? OpenUiSystemPrompt : null,
     };
 
     /// <summary>Opens a new session tab in the current project, working in <paramref name="cwd"/> (the project or one of its worktrees).</summary>
@@ -827,6 +828,7 @@ internal sealed partial class HarnessUi
         if (start > 0)
             sb.Append($"<div class=\"msg-result\">{start} earlier items hidden</div>");
         var inTools = false;
+        var live = LiveFrom(s);
         for (var i = start; i < items.Count; i++)
         {
             var item = items[i];
@@ -846,7 +848,9 @@ internal sealed partial class HarnessUi
                     sb.Append("</div>");
                     break;
                 case TranscriptKind.Assistant:
-                    sb.Append($"<div class=\"msg-assistant\">{SelectableRml.Wrap(MarkdownToRml.Convert(item.Text), _words)}</div>");
+                    sb.Append("<div class=\"msg-assistant\">");
+                    AppendAssistant(sb, s, i, item.Text, i >= live);
+                    sb.Append("</div>");
                     break;
                 case TranscriptKind.Thinking:
                     sb.Append($"<div class=\"msg-thinking\">{Markup.E(Markup.Trim(item.Text, 400))}</div>");
