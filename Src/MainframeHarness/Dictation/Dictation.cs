@@ -119,7 +119,10 @@ public sealed partial class DictationRecorder : IDisposable
                     continue;
                 var text = await TranscribeAsync(samples, token).ConfigureAwait(false);
                 if (text.Length > 0)
+                {
                     _partial = text;
+                    Core.UiWake.Request();
+                }
             }
         }
         catch (OperationCanceledException)

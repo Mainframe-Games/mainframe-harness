@@ -136,6 +136,38 @@ internal sealed partial class HarnessUi : UiDocument
         TickTranscriptScroll();
         TickOpenUi();
         RenderStatus();
+        ScheduleNextFrame();
+    }
+
+    /// <summary>
+    /// Render on demand: background work wakes the loop itself (<see cref="Core.UiWake"/>), and input always draws. What
+    /// is left is the timed work the ticks above poll for: ask for a frame when the earliest of it is due.
+    /// </summary>
+    private void ScheduleNextFrame()
+    {
+        if (Tree is not { } tree)
+            return;
+        if (_scrollTranscript > 0)
+        {
+            tree.Frames.Request(); // the jump to the transcript's end lands over the next frames
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var next = _usageTime.AddMinutes(5); // the usage refresh (TickUsage)
+        void Due(DateTime at) { if (at < next) next = at; }
+        if (_current is { } cur)
+        {
+            if (!cur.StatusLoading) Due(cur.StatusTime.AddSeconds(4));
+            Due(cur.PrTime.AddSeconds(60));
+            if (cur.Active is { State: Core.Claude.SessionState.Working }) Due(now.AddSeconds(1)); // the turn's clock
+        }
+
+        if (_projects.Count > 0)
+            Due(_lastAllStatus.AddSeconds(_statusCursor >= _projects.Count ? 30 : 0.5));
+        if (_status.Length > 0)
+            Due(_statusTime.AddSeconds(12));
+        tree.Frames.RequestIn(next > now ? next - now : TimeSpan.Zero);
     }
 
     public void Shutdown()

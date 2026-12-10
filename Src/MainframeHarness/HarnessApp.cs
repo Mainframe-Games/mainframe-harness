@@ -19,6 +19,9 @@ public sealed class HarnessApp : Engine
             WindowSize = new Vector2D<int>(options.Width, options.Height),
             WindowVisible = !options.Hidden,
             VSync = true,
+            // Draw only when something changed (screenshots count frames, so they keep drawing every one).
+            RenderOnDemand = options.ScreenshotPath is null,
+            Audio = new AudioOptions { Enabled = false }, // no sound: an open device keeps CoreAudio's IO thread busy while idle
             EnableFrameCapture = options.ScreenshotPath is not null,
             DevOverlayVisible = false,
             Ui = new UiServerOptions { SourceContentDirectories = UiServerOptions.SourceDirectoriesOf(typeof(HarnessApp).Assembly) },
@@ -32,6 +35,7 @@ public sealed class HarnessApp : Engine
     protected override void OnLoad()
     {
         base.OnLoad();
+        Core.UiWake.Handler = Tree.Frames.Request;
         Renderer.SetClearColor(0.09f, 0.098f, 0.118f);
         var layer = new UiLayer { Name = "Harness", Layer = 0, ScaleMode = UiScaleMode.Dpi };
         MainframeHarness.Ui.HarnessUi.LoadCodeFont();
@@ -44,6 +48,7 @@ public sealed class HarnessApp : Engine
     protected override void OnClose()
     {
         _ui?.Shutdown();
+        Core.UiWake.Handler = null;
         base.OnClose();
     }
 

@@ -16,7 +16,11 @@ internal sealed class UiThread
     /// <summary>Background tasks in flight (the status bar shows a spinner text while any run).</summary>
     public int Busy => Volatile.Read(ref _busy);
 
-    public void Post(Action action) => _queue.Enqueue(action);
+    public void Post(Action action)
+    {
+        _queue.Enqueue(action);
+        Core.UiWake.Request();
+    }
 
     public void Run<T>(Func<Task<T>> work, Action<T> done)
     {
@@ -35,6 +39,7 @@ internal sealed class UiThread
             finally
             {
                 Interlocked.Decrement(ref _busy);
+                Core.UiWake.Request(); // after the decrement: the frame it wakes sees Busy fall ("Working…" clears)
             }
         });
     }

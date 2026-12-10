@@ -22,8 +22,8 @@ public sealed class RunningCommand : IDisposable
             return;
         }
 
-        process.OutputDataReceived += (_, e) => { if (e.Data is not null) _lines.Enqueue(e.Data); };
-        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) _lines.Enqueue(e.Data); };
+        process.OutputDataReceived += (_, e) => { if (e.Data is not null) { _lines.Enqueue(e.Data); UiWake.Request(); } };
+        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) { _lines.Enqueue(e.Data); UiWake.Request(); } };
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         // WaitForExit() with no timeout returns only after the redirected streams are fully read.
@@ -32,6 +32,7 @@ public sealed class RunningCommand : IDisposable
             process.WaitForExit();
             _exitCode = process.ExitCode;
             _done = true;
+            UiWake.Request();
         });
     }
 

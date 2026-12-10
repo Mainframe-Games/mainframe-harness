@@ -110,7 +110,10 @@ internal static unsafe partial class MacNative
     {
         var obj = Send(sender, Sel("representedObject"));
         if (obj != 0 && Marshal.PtrToStringUTF8(Send(obj, Sel("UTF8String"))) is { Length: > 0 } command)
+        {
             Commands.Enqueue(command);
+            Core.UiWake.Request(); // a menu click is no SDL event: wake the render-on-demand loop
+        }
     }
 
     /// <summary>

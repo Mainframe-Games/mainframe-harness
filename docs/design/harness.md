@@ -196,8 +196,9 @@ UI; they are not considered because the point is to run on the engine.
 
 Per ADR 0290, the harness asks the engine for hooks rather than patching it. Expected:
 
-- Idle throttling: render only when something changed, or a low frame cap when unfocused. The engine has no such hook
-  today, so this is the first engine issue.
+- Idle throttling: render only when something changed. Done in engine 1.2.2 (`EngineOptions.RenderOnDemand`): the
+  harness turns it on, background work wakes the loop through `Core.UiWake`, and `HarnessUi.ScheduleNextFrame` asks
+  for a frame when the next timed poll is due. Idle CPU 1.4% (was 20.9%).
 - Text at scale in RmlUi: long scrolling transcripts and diffs (virtualised lists), multi-line text input with IME.
   The spike (Phase 0) finds out what is missing.
 
