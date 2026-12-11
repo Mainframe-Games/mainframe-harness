@@ -32,10 +32,10 @@ internal static class ThemeFiles
     }
 
     /// <summary>
-    /// Writes the sheet for <paramref name="theme"/> wherever it is missing or out of date. True when a file changed,
+    /// Writes the sheet for <paramref name="theme"/> and <paramref name="font"/> wherever it is missing or out of date. True when a file changed,
     /// so the caller knows a style sheet reload is worth it. Never throws: a read-only folder leaves the default look.
     /// </summary>
-    public static bool Write(Theme theme, out string? error)
+    public static bool Write(Theme theme, UiFont font, out string? error)
     {
         error = null;
         var folders = Folders();
@@ -48,7 +48,7 @@ internal static class ThemeFiles
         var changed = false;
         try
         {
-            var css = ThemeCss.Generate(File.ReadAllText(Path.Combine(folders[0], BaseSheet)), theme);
+            var css = ThemeCss.Generate(File.ReadAllText(Path.Combine(folders[0], BaseSheet)), theme, font);
             foreach (var folder in folders)
             {
                 var path = Path.Combine(folder, ThemeCss.FileName);

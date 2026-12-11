@@ -41,8 +41,8 @@ PR and a Finder window. The harness puts all of that behind one project list:
   every text field.
 - **Resizable panels:** drag the edges of the sidebar, the side panel, and the Git view's refs, commit list and commit
   detail. Sizes are kept; View › Reset Panel Sizes restores them.
-- **Settings** (⌘, or the gear): projects folders, opened folders, hidden projects, permission mode, model, bypass
-  permissions, dictation, and the settings file.
+- **Settings** (⌘, or the gear): theme, UI font (Geist, the default, or the engine's Lato), projects folders, opened
+  folders, hidden projects, permission mode, model, bypass permissions, dictation, and the settings file.
 
 ### Claude Code
 
@@ -149,7 +149,7 @@ just run --project ~/mainframe/mainframe-engine --view git
 | Esc | Close the doc, a menu, Settings or the Git view |
 
 Settings live in `~/.mainframe/harness/settings.json` (and in the Settings window): projects folders, opened folders,
-hidden projects, permission mode, bypass permissions, model, panel sizes and the open sessions. A new install lists no
+hidden projects, theme, UI font, permission mode, bypass permissions, model, panel sizes and the open sessions. A new install lists no
 projects until you open a folder or add a projects folder.
 
 ## How it works

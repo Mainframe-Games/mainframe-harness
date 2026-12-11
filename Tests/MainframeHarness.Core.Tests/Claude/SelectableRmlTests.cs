@@ -24,8 +24,22 @@ public class SelectableRmlTests
 
         Assert.StartsWith("<p class=\"md-p\">", rml, StringComparison.Ordinal);
         Assert.Contains("<b><span class=\"w\" data-w=\"1\">bold</span></b>", rml, StringComparison.Ordinal);
-        Assert.Contains("</b>\n<span", rml, StringComparison.Ordinal);
-        Assert.Equal(["a ", "bold", "line"], words);
+        Assert.Contains("</b><span class=\"w\" data-w=\"2\">\nline</span>", rml, StringComparison.Ordinal);
+        Assert.Equal(["a ", "bold", "\nline"], words);
+    }
+
+    [Fact]
+    public void SpacesNextToInlineElementsAreKept()
+    {
+        // RmlUi drops a text node of only whitespace, and Claude's replies are full of "**plus** SVG", "`$state` binding".
+        List<string> words = [];
+        var rml = SelectableRml.Wrap("divs <b>plus</b> SVG, no <code>$state</code> binding: <b>a</b> <code>b</code>\n<p>x</p>", words);
+
+        Assert.Contains("</b><span class=\"w\" data-w=\"2\"> SVG, </span>", rml, StringComparison.Ordinal);
+        Assert.Contains("</code><span class=\"w\" data-w=\"5\"> binding: </span>", rml, StringComparison.Ordinal);
+        Assert.Contains("</b><span class=\"w\" data-w=\"7\">&#160;</span><code>", rml, StringComparison.Ordinal);
+        Assert.Contains("</code>\n<p>", rml, StringComparison.Ordinal); // a line break between blocks stays bare
+        Assert.Equal("divs plus SVG, no $state binding: a bx", string.Concat(words));
     }
 
     [Fact]

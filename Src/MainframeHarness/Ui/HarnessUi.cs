@@ -30,30 +30,40 @@ internal sealed partial class HarnessUi : UiDocument
         Source = "Assets/Harness/main.rml";
         _ui.OnError = message => SetStatus(message, error: true);
         RegisterActions();
-        // Before the document loads: the sheet main.rml links has to exist, and the saved theme is the first paint.
-        ThemeFiles.Write(Core.Settings.Themes.ById(Core.Settings.HarnessSettings.Load(Core.Settings.HarnessSettings.DefaultPath).Theme), out _);
+        // Before the document loads: the sheet main.rml links has to exist, and the saved theme and font are the first paint.
+        var saved = Core.Settings.HarnessSettings.Load(Core.Settings.HarnessSettings.DefaultPath);
+        ThemeFiles.Write(Core.Settings.Themes.ById(saved.Theme), Core.Settings.UiFonts.ById(saved.UiFont), out _);
     }
 
     /// <summary>
-    /// JetBrains Mono as the RmlUi family "JetBrains Mono": the font of every code-like region (transcripts, diffs,
-    /// markdown code, SHAs). Runs before the document loads, like <see cref="LoadTerminalFont"/>.
+    /// The harness's own fonts: Geist, the text font (family "Geist"; Settings can swap in the engine's Lato), and
+    /// JetBrains Mono, the font of every code-like region (transcripts, diffs, markdown code, SHAs). Runs before the
+    /// document loads, like <see cref="LoadTerminalFont"/>.
     /// </summary>
     public static void LoadCodeFont()
     {
         if (_codeFontLoaded) return;
         _codeFontLoaded = true;
         var dir = Path.Combine(AppContext.BaseDirectory, "Assets", "Harness", "fonts");
-        foreach (var (file, weight) in new[] { ("JetBrainsMono-Regular.ttf", 400), ("JetBrainsMono-Bold.ttf", 700) })
+        (string File, string Family, RmlFontStyle Style, int Weight)[] faces =
+        [
+            ("Geist-Regular.ttf", "Geist", RmlFontStyle.Normal, 400),
+            ("Geist-Bold.ttf", "Geist", RmlFontStyle.Normal, 700),
+            ("Geist-Italic.ttf", "Geist", RmlFontStyle.Italic, 400),
+            ("JetBrainsMono-Regular.ttf", "JetBrains Mono", RmlFontStyle.Normal, 400),
+            ("JetBrainsMono-Bold.ttf", "JetBrains Mono", RmlFontStyle.Normal, 700),
+        ];
+        foreach (var face in faces)
         {
-            var path = Path.Combine(dir, file);
+            var path = Path.Combine(dir, face.File);
             if (!File.Exists(path)) continue;
             try
             {
-                RmlCore.LoadFontFace(PinnedFile(path), "JetBrains Mono", RmlFontStyle.Normal, weight);
+                RmlCore.LoadFontFace(PinnedFile(path), face.Family, face.Style, face.Weight);
             }
             catch (Exception e) when (e is IOException or RmlException)
             {
-                // No JetBrains Mono: RmlUi falls back to the engine's Roboto Mono.
+                // A missing face: RmlUi falls back to the engine's fonts (Lato, Roboto Mono).
             }
         }
     }

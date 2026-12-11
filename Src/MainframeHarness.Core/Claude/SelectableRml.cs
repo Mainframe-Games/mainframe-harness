@@ -35,30 +35,45 @@ public static class SelectableRml
             }
 
             var text = rml.IndexOf('<', i) is var next && next >= 0 ? next : rml.Length;
-            WrapWords(sb, rml.AsSpan(i, text - i), words);
+            WrapWords(sb, rml.AsSpan(i, text - i), words, betweenTags: i > 0 && next >= 0);
             i = text;
         }
 
         return sb.ToString();
     }
 
-    private static void WrapWords(StringBuilder sb, ReadOnlySpan<char> text, List<string> words)
+    private static void WrapWords(StringBuilder sb, ReadOnlySpan<char> text, List<string> words, bool betweenTags)
     {
         var i = 0;
+        while (i < text.Length && char.IsWhiteSpace(text[i]))
+            i++;
+        if (i == text.Length)
+        {
+            // Only whitespace. RmlUi drops a text node of nothing but whitespace: between two inline elements
+            // ("</b> <code>") that loses the space between them, so a run of spaces becomes a non-breaking one. A run
+            // with a line break is the gap between blocks and stays as it is.
+            if (betweenTags && text.Length > 0 && text.IndexOf('\n') < 0)
+            {
+                sb.Append("<span class=\"w\" data-w=\"").Append(words.Count).Append("\">&#160;</span>");
+                words.Add(" ");
+            }
+            else
+            {
+                sb.Append(text);
+            }
+
+            return;
+        }
+
+        // Whitespace before the first word (the space after "</code>") goes inside that word's span, for the same reason.
+        var leading = i;
+        i = 0;
         while (i < text.Length)
         {
             var start = i;
+            i = Math.Max(i, leading);
             while (i < text.Length && !char.IsWhiteSpace(text[i]))
                 i++;
-            if (i == start)
-            {
-                // Whitespace before any word: RmlUi drops a text node of nothing but whitespace, so it is lost either way.
-                while (i < text.Length && char.IsWhiteSpace(text[i]))
-                    i++;
-                sb.Append(text[start..i]);
-                continue;
-            }
-
             while (i < text.Length && char.IsWhiteSpace(text[i]))
                 i++;
             // The spacing goes inside the span: RmlUi drops whitespace standing alone between two elements, and

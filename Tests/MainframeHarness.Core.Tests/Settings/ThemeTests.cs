@@ -16,6 +16,25 @@ public class ThemeTests
     }
 
     [Fact]
+    public void TheStylesheetIsWrittenInGeistAndLatoSwapsOnlyTheTextFont()
+    {
+        var css = BaseCss();
+        Assert.Contains("font-family: Geist;", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("LatoLatin", css, StringComparison.Ordinal);
+
+        Assert.DoesNotContain("font-family", ThemeCss.Generate(css, Themes.Mainframe, UiFonts.Geist), StringComparison.Ordinal);
+        var lato = ThemeCss.Generate(css, Themes.Mainframe, UiFonts.Lato);
+        Assert.StartsWith("body", lato.Split('\n')[1], StringComparison.Ordinal);
+        Assert.Equal(css.Split("font-family: Geist;").Length, lato.Split("font-family: LatoLatin;").Length);
+        Assert.DoesNotContain("font-family: Geist;", lato, StringComparison.Ordinal);
+        Assert.DoesNotContain("JetBrains Mono", lato, StringComparison.Ordinal); // code font rules are left alone
+
+        var both = ThemeCss.Generate(css, Themes.All.First(t => t.Id != Themes.Mainframe.Id), UiFonts.Lato);
+        Assert.Contains("font-family: LatoLatin;", both, StringComparison.Ordinal);
+        Assert.Equal(UiFonts.Geist, UiFonts.ById("no-such-font"));
+    }
+
+    [Fact]
     public void EveryThemeReplacesTheSameColours()
     {
         foreach (var theme in Themes.All.Where(t => t.Id != Themes.Mainframe.Id))
