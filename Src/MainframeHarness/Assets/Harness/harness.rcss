@@ -1,8 +1,8 @@
 /* Mainframe Harness theme: the Mainframe editor's dark palette. Sizes in dp (the layer is pinned to the display DPI). */
 
 body {
-    font-family: LatoLatin;
-    font-size: 13dp;
+    font-family: Geist;
+    font-size: 14dp;
     color: #e6e8ee;
     background-color: #17191e;
     width: 100%;
@@ -58,7 +58,7 @@ img.ic-sm { width: 13dp; height: 13dp; }
 
 input.text, textarea {
     background-color: #121418; border: 1dp #2c3039; border-radius: 6dp; color: #e6e8ee;
-    padding: 6dp 8dp; font-family: LatoLatin; font-size: 13dp;
+    padding: 6dp 8dp; font-family: Geist; font-size: 13dp;
 }
 input.text:focus, textarea:focus { border-color: #3b82f6; }
 select {
@@ -131,8 +131,12 @@ scrollbarhorizontal sliderbar { background-color: #343947; border-radius: 4dp; }
 /* The copy view: a text box, because RmlUi only selects text inside one. */
 #transcript-text { flex: 1 1 auto; background-color: #1e2128; color: #d7dae0; border: 0dp; border-radius: 0dp; padding: 16dp 24dp; font-family: "JetBrains Mono"; font-size: 12dp; overflow-y: auto; }
 /* break-word: a path or URL with no spaces would otherwise run past the bubble. */
-.msg-user { margin-left: 25%; background-color: #262931; border-radius: 10dp; padding: 10dp 14dp; margin-bottom: 14dp; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
-.msg-assistant { margin-bottom: 12dp; line-height: 1.5; word-break: break-word; }
+/* The conversation reads at 15dp, as Claude's own apps do; code inside it at 13dp. */
+#transcript-wrap .md-code, #transcript-wrap .md-pre, #transcript-wrap .tools { font-size: 13dp; }
+/* Only code breaks inside a word (long paths): on the per-word spans of prose, break-word splits "the" into "t" "he". */
+#transcript-wrap .md-code { word-break: break-word; }
+.msg-user { font-size: 15dp; margin-left: 25%; background-color: #262931; border-radius: 10dp; padding: 10dp 14dp; margin-bottom: 14dp; line-height: 1.45; white-space: pre-wrap; }
+.msg-assistant { font-size: 15dp; margin-bottom: 12dp; line-height: 1.5; }
 /* One span per word, and one per letter in the words a selection ends in (SelectableRml, HarnessUi.Selection). */
 .w, .c { cursor: text; }
 .w.sel, .c.sel { background-color: #1d4ed8; color: #ffffff; }

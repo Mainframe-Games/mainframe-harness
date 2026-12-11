@@ -12,7 +12,7 @@ public sealed class HarnessSettingsTests : IDisposable
     public void RoundTrips()
     {
         var path = Path.Combine(_dir, "sub", "settings.json");
-        var s = new HarnessSettings { Model = "opus", LastProject = "/p", WindowWidth = 900 };
+        var s = new HarnessSettings { Model = "opus", LastProject = "/p", WindowWidth = 900, UiFont = UiFonts.Lato.Id };
         s.PinnedProjects.Add("/a");
         s.OpenSessions["/p"] = ["s1", "s2"];
         s.Save(path);
@@ -23,6 +23,7 @@ public sealed class HarnessSettingsTests : IDisposable
         Assert.Equal(["/a"], back.PinnedProjects);
         Assert.Equal(["s1", "s2"], back.OpenSessions["/p"]);
         Assert.Equal("auto", back.PermissionMode);
+        Assert.Equal(UiFonts.Lato, UiFonts.ById(back.UiFont));
     }
 
     [Theory]
@@ -38,6 +39,7 @@ public sealed class HarnessSettingsTests : IDisposable
         var s = HarnessSettings.Load(path);
         Assert.Equal("auto", s.PermissionMode);
         Assert.True(s.AllowBypassPermissions);
+        Assert.Equal(UiFonts.Geist, UiFonts.ById(s.UiFont));
         Assert.Empty(s.Roots);
         Assert.Empty(s.Projects);
         Assert.EndsWith(Path.Combine(".mainframe", "harness", "settings.json"), HarnessSettings.DefaultPath);

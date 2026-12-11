@@ -20,6 +20,9 @@ public static partial class ThemeCss
     /// always ends with a rule. No document has a theme-none element, so it never applies to anything.
     private const string NoRules = "theme-none { color: #ffffff; }\n";
 
+    /// <summary>How <c>harness.rcss</c> names its text font; the code font (JetBrains Mono) is never swapped.</summary>
+    private const string GeistDeclaration = "font-family: Geist;";
+
     [GeneratedRegex(@"/\*.*?\*/", RegexOptions.Singleline)]
     private static partial Regex Comment();
 
@@ -27,14 +30,17 @@ public static partial class ThemeCss
     private static partial Regex Hex();
 
     /// <summary>
-    /// The sheet for <paramref name="theme"/> over <paramref name="baseCss"/> (the text of <c>harness.rcss</c>).
-    /// A theme that replaces nothing, such as <see cref="Themes.Mainframe"/>, gives a sheet whose one rule applies to
-    /// nothing: RmlUi fails to load a style sheet with no rules at all.
+    /// The sheet for <paramref name="theme"/> and <paramref name="font"/> (default <see cref="UiFonts.Geist"/>) over
+    /// <paramref name="baseCss"/> (the text of <c>harness.rcss</c>, written in Geist). A theme and font that replace
+    /// nothing, such as <see cref="Themes.Mainframe"/> in Geist, give a sheet whose one rule applies to nothing: RmlUi
+    /// fails to load a style sheet with no rules at all.
     /// </summary>
-    public static string Generate(string baseCss, Theme theme)
+    public static string Generate(string baseCss, Theme theme, UiFont? font = null)
     {
         var sb = new StringBuilder(Header);
-        if (theme.Colors.Count == 0)
+        var family = (font ?? UiFonts.Geist).Family;
+        var swapFont = family != UiFonts.Geist.Family;
+        if (theme.Colors.Count == 0 && !swapFont)
             return sb.Append(NoRules).ToString();
 
         // Comments are dropped first: one holding a brace would split a rule in two.
@@ -52,6 +58,8 @@ public static partial class ThemeCss
             at = close + 1;
             var themed = Hex().Replace(rule, m =>
                 theme.Colors.TryGetValue("#" + m.Groups[1].Value.ToLowerInvariant(), out var to) ? to + m.Groups[2].Value : m.Value);
+            if (swapFont)
+                themed = themed.Replace(GeistDeclaration, $"font-family: {family};", StringComparison.Ordinal);
             if (!string.Equals(themed, rule, StringComparison.Ordinal))
                 sb.Append(themed.Trim()).Append('\n');
         }

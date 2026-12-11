@@ -143,6 +143,14 @@ internal sealed partial class HarnessUi
               .Append($"<div class=\"dim small\">{Markup.E(theme.Description)}</div></div>");
         }
 
+        sb.Append("<div class=\"label set-h\">UI FONT</div><div class=\"dim small\">The text font; code stays in JetBrains Mono.</div>");
+        foreach (var font in UiFonts.All)
+        {
+            var on = font == UiFonts.ById(_settings.UiFont);
+            sb.Append($"<div class=\"row set-row\"><div class=\"chip{(on ? " on" : "")}\" style=\"width: 110dp; text-align: center; font-family: {font.Family};\" {Markup.Act("ui-font", font.Id)}>{(on ? Markup.Ok + " " : "")}{Markup.E(font.Name)}</div>")
+              .Append($"<div class=\"dim small\">{Markup.E(font.Description)}</div></div>");
+        }
+
         sb.Append("<div class=\"label set-h\">WORKSPACES</div><div class=\"dim small\">Each one lists its own projects; the sidebar shows one at a time.</div>");
         foreach (var w in _settings.Workspaces)
         {

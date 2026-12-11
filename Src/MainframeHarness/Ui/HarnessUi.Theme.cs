@@ -10,8 +10,19 @@ namespace MainframeHarness.Ui;
 /// </summary>
 internal sealed partial class HarnessUi
 {
-    private void RegisterThemeActions(Action<string, Action<string?>> on) =>
+    private void RegisterThemeActions(Action<string, Action<string?>> on)
+    {
         on("theme", arg => SetTheme(arg ?? Themes.Mainframe.Id));
+        on("ui-font", arg => SetUiFont(arg));
+    }
+
+    private void SetUiFont(string? id)
+    {
+        _settings.UiFont = UiFonts.ById(id).Id;
+        SaveSettings();
+        ApplyTheme(Themes.ById(_settings.Theme));
+        RenderSettings();
+    }
 
     private void SetTheme(string id)
     {
@@ -24,7 +35,7 @@ internal sealed partial class HarnessUi
 
     private void ApplyTheme(Theme theme)
     {
-        if (ThemeFiles.Write(theme, out var error))
+        if (ThemeFiles.Write(theme, UiFonts.ById(_settings.UiFont), out var error))
             Layer?.Server?.Reload(this, UiReloadKind.StyleSheets);
         if (error is not null)
             SetStatus(error, error: true);
@@ -36,7 +47,7 @@ internal sealed partial class HarnessUi
     /// </summary>
     private void OnHotReloaded(string? path)
     {
-        if (_settings.Theme == Themes.Mainframe.Id || path?.EndsWith(ThemeCss.FileName, StringComparison.Ordinal) == true)
+        if ((_settings.Theme == Themes.Mainframe.Id && UiFonts.ById(_settings.UiFont) == UiFonts.Geist) || path?.EndsWith(ThemeCss.FileName, StringComparison.Ordinal) == true)
             return;
         ApplyTheme(Themes.ById(_settings.Theme));
     }

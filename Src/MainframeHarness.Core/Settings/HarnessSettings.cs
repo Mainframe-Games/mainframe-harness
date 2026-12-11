@@ -63,6 +63,9 @@ public sealed class HarnessSettings
     /// <summary>The <see cref="Themes"/> id the window is painted with.</summary>
     public string Theme { get; set; } = Themes.Mainframe.Id;
 
+    /// <summary>The <see cref="UiFonts"/> id of the text font.</summary>
+    public string UiFont { get; set; } = UiFonts.Geist.Id;
+
     /// <summary>Bypass permissions is offered (--allow-dangerously-skip-permissions) unless the user opts out.</summary>
     public bool AllowBypassPermissions { get; set; } = true;
 
