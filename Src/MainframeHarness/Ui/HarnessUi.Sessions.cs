@@ -669,7 +669,8 @@ internal sealed partial class HarnessUi
     {
         _worktreeCreating.Add(session);
         SetStatus("Creating a worktree...");
-        _ui.Run(() => SessionWorktrees.CreateAsync(p.Info.Path, Random.Shared), result =>
+        var random = new Random(GameRandom.Next());
+        _ui.Run(() => SessionWorktrees.CreateAsync(p.Info.Path, random), result =>
         {
             _worktreeCreating.Remove(session);
             if (!p.Sessions.Contains(session))
