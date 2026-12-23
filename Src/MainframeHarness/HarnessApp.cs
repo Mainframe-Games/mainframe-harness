@@ -56,7 +56,8 @@ public sealed class HarnessApp : Engine
         base.OnClose();
     }
 
-    protected override void OnUpdate(in GameTime gameTime)
+    /// <summary>Counts frames for --screenshot and captures the wanted ones; <see cref="Ui.HarnessUi"/> calls it once per frame.</summary>
+    internal void TickScreenshot()
     {
         _frame++;
         if (_options.ScreenshotPath is not null && _frame >= (uint)_options.ScreenshotFrame

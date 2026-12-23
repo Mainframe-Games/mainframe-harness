@@ -134,6 +134,7 @@ internal sealed partial class HarnessUi : UiDocument
     protected override void OnProcess(in GameTime gameTime)
     {
         base.OnProcess(gameTime);
+        _app.TickScreenshot();
         _ui.Drain();
         DrainCommands();
         TickTerminal();
