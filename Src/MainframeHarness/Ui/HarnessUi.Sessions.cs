@@ -2,15 +2,17 @@ using System.Text;
 using MainframeEngine;
 using MainframeEngine.UI.Rml;
 using MainframeHarness.Core.Claude;
+using MainframeHarness.Core.Codex;
 using MainframeHarness.Core.Docs;
 using MainframeHarness.Core.Git;
 using MainframeHarness.Core.Process;
+using MainframeHarness.Core.Settings;
 using MainframeHarness.Platform;
 
 namespace MainframeHarness.Ui;
 
 /// <summary>
-/// Claude Code sessions: one tab per <see cref="ClaudeSession"/> (a <c>claude</c> process in stream-json mode), the
+/// Agent sessions: one tab per <see cref="AgentSession"/> (a <c>claude</c> or <c>codex</c> process), the
 /// transcript, the permission bar and the composer. Sessions are Claude Code's own: the empty state lists the ones in
 /// its session store for the project, and open tabs are resumed with <c>--resume</c> on the next start.
 /// </summary>
@@ -21,16 +23,16 @@ internal sealed partial class HarnessUi
     /// <summary>Frames left to pull the transcript back to its end; the scroll only lands once the new layout is in.</summary>
     private int _scrollTranscript;
     private readonly HashSet<string> _expandedTools = new(StringComparer.Ordinal);
-    private readonly HashSet<ClaudeSession> _sessionsWithSavedId = [];
-    private ClaudeSession? _renderedSession;
+    private readonly HashSet<AgentSession> _sessionsWithSavedId = [];
+    private AgentSession? _renderedSession;
     private long _renderedVersion = -1;
     private bool _pushToTalk;
 
     /// <summary>Empty sessions that start in a worktree of their own at the first send (the composer's Worktree box).</summary>
-    private readonly HashSet<ClaudeSession> _worktreeWanted = [];
+    private readonly HashSet<AgentSession> _worktreeWanted = [];
 
     /// <summary>Sessions whose worktree is being created; their first message waits for it.</summary>
-    private readonly HashSet<ClaudeSession> _worktreeCreating = [];
+    private readonly HashSet<AgentSession> _worktreeCreating = [];
 
     private void RegisterSessionActions(Action<string, Action<string?>> on)
     {
@@ -92,7 +94,7 @@ internal sealed partial class HarnessUi
         });
         on("allow-tools", _ =>
         {
-            if (_current?.Active is { } s && s.PendingPermissionTools.Count > 0)
+            if (_current?.Active is ClaudeSession s && s.PendingPermissionTools.Count > 0)
             {
                 s.AllowAndRetry(s.PendingPermissionTools);
                 RenderSessions(force: true);
@@ -181,8 +183,28 @@ internal sealed partial class HarnessUi
         AppendSystemPrompt = _settings.GenerativeUi ? OpenUiSystemPrompt : null,
     };
 
+    private static CodexSessionOptions CodexOptionsFor(string cwd, string? resumeId, string mode) => new()
+    {
+        WorkingDirectory = cwd,
+        PermissionMode = mode,
+        ResumeSessionId = resumeId,
+        CodexPath = ToolPath.Resolve("codex"),
+    };
+
+    /// <summary>The agent of a session can still be picked: nothing sent, nothing resumed.</summary>
+    private bool CanPickAgent(AgentSession s) => s.Items.Count == 0 && s.SessionId is null && !_worktreeCreating.Contains(s);
+
+    /// <summary>Puts an empty session of the other agent in the active tab's place; its folder and Worktree box stay.</summary>
+    private void ReplaceActive(ProjectState p, AgentSession replacement)
+    {
+        var old = p.Active!;
+        p.Sessions[p.ActiveSession] = replacement;
+        if (_worktreeWanted.Remove(old)) _worktreeWanted.Add(replacement);
+        old.Dispose();
+    }
+
     /// <summary>Opens a new session tab in the current project, working in <paramref name="cwd"/> (the project or one of its worktrees).</summary>
-    private ClaudeSession NewSession(string cwd, string? resumeId)
+    private AgentSession NewSession(string cwd, string? resumeId)
     {
         var p = _current!;
         // With another session already working in the main checkout, a new one gets a worktree unless unticked.
@@ -212,8 +234,16 @@ internal sealed partial class HarnessUi
         RenderSessions(force: true);
     }
 
-    private void LoadSessionHistory(ClaudeSession session, string transcriptPath) =>
+    private void LoadSessionHistory(AgentSession session, string transcriptPath) =>
         _ui.Run(() => Task.Run(() => ClaudeSessionStore.LoadTranscript(transcriptPath)), items =>
+        {
+            if (session.Items.Count == 0)
+                session.LoadHistory(items);
+            RenderSessions(force: true);
+        });
+
+    private void LoadCodexHistory(AgentSession session, string threadId) =>
+        _ui.Run(() => CodexClient.TranscriptAsync(ToolPath.Resolve("codex"), threadId), items =>
         {
             if (session.Items.Count == 0)
                 session.LoadHistory(items);
@@ -236,22 +266,23 @@ internal sealed partial class HarnessUi
             return;
         foreach (var entry in saved)
         {
-            // "id" for the project folder, "id\tcwd" for a worktree.
-            var tab = entry.IndexOf('\t', StringComparison.Ordinal);
-            var id = tab < 0 ? entry : entry[..tab];
-            var cwd = tab < 0 ? path : entry[(tab + 1)..];
+            var (id, folder, codex) = SavedTab.Parse(entry);
+            var cwd = folder ?? path;
             if (!Directory.Exists(cwd)) continue;
-            var session = new ClaudeSession(OptionsFor(cwd, id));
+            AgentSession session = codex ? new CodexSession(CodexOptionsFor(cwd, id, _settings.PermissionMode)) : new ClaudeSession(OptionsFor(cwd, id));
             p.Sessions.Add(session);
             _sessionsWithSavedId.Add(session);
-            LoadSessionHistory(session, Path.Combine(ClaudeSessionStore.ProjectFolder(cwd), id + ".jsonl"));
+            if (codex)
+                LoadCodexHistory(session, id);
+            else
+                LoadSessionHistory(session, Path.Combine(ClaudeSessionStore.ProjectFolder(cwd), id + ".jsonl"));
         }
 
         p.ActiveSession = p.Sessions.Count > 0 ? 0 : -1;
     }
 
-    private static string SavedSessionEntry(ProjectState p, ClaudeSession s) =>
-        PathEquals(s.Options.WorkingDirectory, p.Info.Path) ? s.SessionId! : s.SessionId + "\t" + s.Options.WorkingDirectory;
+    private static string SavedSessionEntry(ProjectState p, AgentSession s) =>
+        new SavedTab(s.SessionId!, PathEquals(s.Options.WorkingDirectory, p.Info.Path) ? null : s.Options.WorkingDirectory, s is CodexSession).ToString();
 
     private void StopAllSessions()
     {
@@ -397,7 +428,7 @@ internal sealed partial class HarnessUi
     }
 
     /// <summary>Keeps the copy view on the conversation; only a changed turn rewrites it, which drops the selection.</summary>
-    private void RenderSelectText(ClaudeSession? active)
+    private void RenderSelectText(AgentSession? active)
     {
         if (!_selectText || active is null || active.Version == _selectTextVersion)
             return;
@@ -433,6 +464,8 @@ internal sealed partial class HarnessUi
     {
         if (!typed.StartsWith('/') || typed.Contains(' ', StringComparison.Ordinal) || typed.Contains('\n', StringComparison.Ordinal))
             return [];
+        if (_current?.Active is CodexSession)
+            return []; // the skills are Claude Code's
         var prefix = typed[1..];
         var all = _current?.Active?.Context?.Skills is { Count: > 0 } live ? live : _settings.Skills;
         return [.. all.Where(n => n.Contains(prefix, StringComparison.OrdinalIgnoreCase))
@@ -455,10 +488,10 @@ internal sealed partial class HarnessUi
         }
     }
 
-    private ClaudeSession? _answersSession;
+    private AgentSession? _answersSession;
     private long _answersVersion = -1;
 
-    private void RenderAnswers(ClaudeSession? session)
+    private void RenderAnswers(AgentSession? session)
     {
         if (session == _answersSession && session?.Version == _answersVersion)
             return;
@@ -479,7 +512,7 @@ internal sealed partial class HarnessUi
     }
 
     /// <summary>Messages typed mid-turn, waiting above the composer until the turn ends.</summary>
-    private void RenderQueued(ClaudeSession? session)
+    private void RenderQueued(AgentSession? session)
     {
         var queued = session?.Queued ?? [];
         SetHidden("composer-queue", queued.Count == 0);
@@ -597,7 +630,7 @@ internal sealed partial class HarnessUi
 
     private void SendAnswers(string? requestId)
     {
-        if (requestId is null || _current?.Active is not { } s
+        if (requestId is null || _current?.Active is not ClaudeSession s
             || s.PendingPermissions.FirstOrDefault(r => r.RequestId == requestId) is not { } request
             || UserQuestions.From(request) is not { Count: > 0 } questions)
             return;
@@ -632,6 +665,7 @@ internal sealed partial class HarnessUi
             if (input is not null) input.Value = "";
             var name = text[6..].Trim();
             if (name.Length == 0) { _modelMenuOpen = true; RenderModel(); }
+            else if (_current?.Active is CodexSession) SetCodexModel(name);
             else SetModel(name == "default" ? "" : name);
             return;
         }
@@ -665,7 +699,7 @@ internal sealed partial class HarnessUi
     /// <c>claude/&lt;name&gt;</c>, then starts Claude Code there. When git fails the message goes back to the composer and
     /// nothing starts.
     /// </summary>
-    private void SendInNewWorktree(ProjectState p, ClaudeSession session, string message)
+    private void SendInNewWorktree(ProjectState p, AgentSession session, string message)
     {
         _worktreeCreating.Add(session);
         SetStatus("Creating a worktree...");
@@ -719,12 +753,12 @@ internal sealed partial class HarnessUi
     }
 
     /// <summary>An empty session in the main checkout of a Git project can still choose to start in a worktree.</summary>
-    private bool CanPickWorktree(ProjectState p, ClaudeSession s) =>
+    private bool CanPickWorktree(ProjectState p, AgentSession s) =>
         s.Items.Count == 0 && s.SessionId is null && !_worktreeCreating.Contains(s)
         && PathEquals(s.Options.WorkingDirectory, p.Info.Path) && p.IsGit;
 
     /// <summary>The composer's Worktree box while the session can still choose.</summary>
-    private void RenderWorktreeOption(ProjectState? p, ClaudeSession? active)
+    private void RenderWorktreeOption(ProjectState? p, AgentSession? active)
     {
         var show = p is not null && (active is null ? p.IsGit : CanPickWorktree(p, active) || _worktreeCreating.Contains(active));
         SetHidden("worktree-opt", !show);
@@ -765,7 +799,7 @@ internal sealed partial class HarnessUi
     {
         if ((model.Length == 0 ? null : model) == _settings.Model) return;
         _settings.Model = model.Length == 0 ? null : model;
-        foreach (var s in _current?.Sessions ?? [])
+        foreach (var s in (_current?.Sessions ?? []).OfType<ClaudeSession>())
             s.UpdateOptions(s.Options with { Model = _settings.Model });
         SetStatus($"Model: {(model.Length == 0 ? "default" : model)} (applies from the next message)");
     }
@@ -854,7 +888,7 @@ internal sealed partial class HarnessUi
         var info = new StringBuilder();
         if (active is not null)
         {
-            info.Append(active.Model ?? "default model");
+            info.Append(active is CodexSession ? CodexModelName(active) : active.Model ?? "default model");
             if (active.TotalCostUsd > 0) info.Append(FormattableString.Invariant($" · ${active.TotalCostUsd:0.00}"));
             if (p is not null && !PathEquals(active.Options.WorkingDirectory, p.Info.Path))
             {
@@ -884,14 +918,15 @@ internal sealed partial class HarnessUi
                     SessionState.Error => ("needs", "error"),
                     _ => ("", ""),
                 };
+                var agent = s is CodexSession ? " <span class=\"dim\">ChatGPT</span>" : "";
                 var where = PathEquals(s.Options.WorkingDirectory, p.Info.Path) ? "" : $" <span class=\"dim\">({Markup.E(Path.GetFileName(s.Options.WorkingDirectory))})</span>";
                 sb.Append($"<div class=\"stab row{sel}\" {Markup.Act("session-select", i.ToString(System.Globalization.CultureInfo.InvariantCulture))}>")
-                  .Append($"<div class=\"dot {dot}\"></div><div>{Markup.E(Markup.Trim(s.Title, 28))}{where}</div>")
+                  .Append($"<div class=\"dot {dot}\"></div><div>{Markup.E(Markup.Trim(s.Title, 28))}{agent}{where}</div>")
                   .Append(state.Length > 0 ? $"<div class=\"state\">{state}</div>" : "")
                   .Append($"<div class=\"close\" title=\"Close this session\" {Markup.Act("session-close", i.ToString(System.Globalization.CultureInfo.InvariantCulture))}>{Markup.Icon("x", "ic-sm")}</div></div>");
             }
 
-            sb.Append($"<div class=\"stab row\" title=\"New Claude Code session\" {Markup.Act("session-new")}>{Markup.Icon("plus", "ic-sm")}</div>");
+            sb.Append($"<div class=\"stab row\" title=\"New session\" {Markup.Act("session-new")}>{Markup.Icon("plus", "ic-sm")}</div>");
             if (p.Active is { Items.Count: > 0 })
                 sb.Append("<div class=\"spacer\"></div>")
                   .Append($"<div class=\"stab row{(_selectText ? " sel" : "")}\" title=\"This conversation as plain text to select and copy (Shift+Cmd+C)\" {Markup.Act("select-text")}><div>{(_selectText ? "Done" : "Select text")}</div></div>");
@@ -900,13 +935,13 @@ internal sealed partial class HarnessUi
         SetRml("session-tabs", sb.ToString());
     }
 
-    private static string EmptySessionRml(ProjectState? p, ClaudeSession? active)
+    private static string EmptySessionRml(ProjectState? p, AgentSession? active)
     {
         if (p is null)
             return "<div class=\"empty\">Pick a project on the left.</div>";
         var sb = new StringBuilder();
         var where = active is null || PathEquals(active.Options.WorkingDirectory, p.Info.Path) ? p.Info.Name : Path.GetFileName(active.Options.WorkingDirectory);
-        sb.Append($"<div class=\"empty-title\">{Markup.Icon("claude", "c-amber")} New Claude Code session in <b>{Markup.E(where)}</b>. Type or dictate below.</div>");
+        sb.Append($"<div class=\"empty-title\">{(active is CodexSession ? Markup.Icon("terminal", "c-green") + " New ChatGPT" : Markup.Icon("claude", "c-amber") + " New Claude Code")} session in <b>{Markup.E(where)}</b>. Type or dictate below.</div>");
         if (p.StoredSessions.Count > 0)
         {
             sb.Append("<div class=\"label\" style=\"margin-top: 18dp;\">RESUME A SESSION</div>");
@@ -922,7 +957,7 @@ internal sealed partial class HarnessUi
         return sb.ToString();
     }
 
-    private string TranscriptRml(ClaudeSession s)
+    private string TranscriptRml(AgentSession s)
     {
         var sb = new StringBuilder();
         _words.Clear();
@@ -979,7 +1014,9 @@ internal sealed partial class HarnessUi
                     break;
                 case TranscriptKind.Error:
                     sb.Append($"<div class=\"msg-error\">{SelectableRml.Wrap(Markup.E(item.Text), _words)}</div>");
-                    if (AuthError.NeedsLogin(s.Items, i))
+                    if (AuthError.NeedsLogin(s.Items, i) && s is CodexSession)
+                        sb.Append($"<div class=\"msg-login\"><div class=\"btn primary\" data-action=\"codex-login\" title=\"Runs {AuthError.CodexLoginCommand} in the Terminal tab\">{Markup.Icon("terminal", "ic-sm")}Log in</div></div>");
+                    else if (AuthError.NeedsLogin(s.Items, i))
                         sb.Append($"<div class=\"msg-login\"><div class=\"btn primary\" data-action=\"claude-login\" title=\"Runs {AuthError.LoginCommand} in the Terminal tab\">{Markup.Icon("claude", "ic-sm")}Log in</div></div>");
                     break;
             }
@@ -1027,7 +1064,7 @@ internal sealed partial class HarnessUi
     /// the word always names what the animation shows: the running tool, else writing the answer, else thinking
     /// (nothing back yet, or a tool just finished and the model has not answered).
     /// </summary>
-    private static (string Mode, string Verb, TranscriptItem? Tool) Activity(ClaudeSession s)
+    private static (string Mode, string Verb, TranscriptItem? Tool) Activity(AgentSession s)
     {
         if (s.Items.LastOrDefault(i => i is { Kind: TranscriptKind.Tool, ToolStatus: ToolStatus.Running }) is { } tool)
         {
@@ -1060,7 +1097,7 @@ internal sealed partial class HarnessUi
     };
 
     /// <summary>The working line's text: the activity's word, the tool and its argument, and the turn's clock.</summary>
-    private static string WorkingLine(ClaudeSession s, string verb, TranscriptItem? tool)
+    private static string WorkingLine(AgentSession s, string verb, TranscriptItem? tool)
     {
         var clock = s.TurnStarted is { } started ? Clock((long)(DateTimeOffset.UtcNow - started).TotalMilliseconds) : "";
         return tool is null

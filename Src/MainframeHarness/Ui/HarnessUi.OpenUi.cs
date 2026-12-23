@@ -12,7 +12,7 @@ namespace MainframeHarness.Ui;
 internal sealed partial class HarnessUi
 {
     // Each session's blocks by "<item>:<block>", kept so $state and typed values survive re-renders (in memory only).
-    private readonly ConditionalWeakTable<ClaudeSession, Dictionary<string, OuiInstance>> _blocks = new();
+    private readonly ConditionalWeakTable<AgentSession, Dictionary<string, OuiInstance>> _blocks = new();
 
     // Blocks to redraw next frame: redrawing inside RmlUi's own event (a select reports its value while it is being
     // built) would free the element that event is running on.
@@ -27,7 +27,7 @@ internal sealed partial class HarnessUi
         {
             // The prompt is an argument of the claude process: UpdateOptions restarts it (with --resume) at the next message.
             _settings.GenerativeUi = !_settings.GenerativeUi;
-            foreach (var s in _projects.SelectMany(p => p.Sessions))
+            foreach (var s in _projects.SelectMany(p => p.Sessions).OfType<ClaudeSession>())
                 s.UpdateOptions(s.Options with { AppendSystemPrompt = _settings.GenerativeUi ? OpenUiSystemPrompt : null });
             SettingsChanged(rescan: false);
             RenderSessions(force: true, scroll: false);
@@ -35,7 +35,7 @@ internal sealed partial class HarnessUi
     }
 
     /// <summary>The first item of the newest reply: blocks from here on are live, older ones stale.</summary>
-    private static int LiveFrom(ClaudeSession s)
+    private static int LiveFrom(AgentSession s)
     {
         for (var i = s.Items.Count - 1; i >= 0; i--)
             if (s.Items[i].Kind == TranscriptKind.User)
@@ -46,7 +46,7 @@ internal sealed partial class HarnessUi
     private static string BlockId(string key) => "oui-" + key.Replace(':', '-');
 
     /// <summary>An assistant message: markdown runs as before, each openui block in its own element.</summary>
-    private void AppendAssistant(StringBuilder sb, ClaudeSession s, int item, string text, bool live)
+    private void AppendAssistant(StringBuilder sb, AgentSession s, int item, string text, bool live)
     {
         var runs = _settings.GenerativeUi ? OpenUiBlocks.Split(text) : [];
         if (!runs.Any(r => r.IsOpenUi))
@@ -75,7 +75,7 @@ internal sealed partial class HarnessUi
     }
 
     /// <summary>A live block's node from a <c>data-arg</c> or <c>data-oui</c>: "&lt;item&gt;:&lt;block&gt;:&lt;node&gt;".</summary>
-    private (ClaudeSession Session, string Key, OuiInstance Ui, OuiComponent Node)? OpenUiNode(string? arg)
+    private (AgentSession Session, string Key, OuiInstance Ui, OuiComponent Node)? OpenUiNode(string? arg)
     {
         if (_current?.Active is not { } s || arg?.Split(':') is not [var a, var b, var n]
             || !int.TryParse(a, CultureInfo.InvariantCulture, out var item) || item < LiveFrom(s)

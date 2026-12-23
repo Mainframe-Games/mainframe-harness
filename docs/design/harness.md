@@ -155,6 +155,9 @@ UI; they are not considered because the point is to run on the engine.
 
   `just robot-gifs` re-records them: `--action robot:<mode>` with `--sequence 72` (72 frames in a row at a fixed
   1/30 s) and `--ui-scale 3`, cropped and encoded with ffmpeg.
+- **ChatGPT sessions:** a session can run on ChatGPT instead, picked in the model menu before its first message: one
+  `codex app-server` process, on the login the Codex CLI keeps. Both agents share `AgentSession` (queue, state,
+  prompts, transcript). Design: [ChatGPT sessions](codex-sessions.md).
 - **Generative UI:** a reply can hold ` ```openui ` blocks in OpenUI Lang 1.0, drawn as live RML from a 16-component
   library: layout, text, tables, tags, progress, buttons and form inputs. `Core/OpenUi` is a C# port of the language
   that passes the spec's conformance fixtures; `OpenUiPrompt` tells Claude about the library through

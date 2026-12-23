@@ -56,6 +56,14 @@ internal sealed partial class HarnessUi
             _actions["show-terminal"](null);
             CurrentTerminal?.Shell?.Write(AuthError.LoginCommand + "\n");
         });
+        on("codex-login", _ =>
+        {
+            _modelMenuOpen = false;
+            _codexTime = default; // the next look at the menu asks Codex again
+            RenderModel();
+            _actions["show-terminal"](null);
+            CurrentTerminal?.Shell?.Write(AuthError.CodexLoginCommand + "\n");
+        });
         on("term-focus", _ => FocusTerminal());
         on("term-restart", _ => { if (CurrentTerminal is { } t) RestartShell(t); FocusTerminal(); });
         on("term-clear", _ =>

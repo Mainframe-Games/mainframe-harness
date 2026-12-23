@@ -1,11 +1,12 @@
 using System.Globalization;
 using System.Text;
 using MainframeHarness.Core.Claude;
+using MainframeHarness.Core.Codex;
 
 namespace MainframeHarness.Ui;
 
 /// <summary>
-/// The side panel's Session tab: what the live Claude Code session runs with (model, permission mode, context window,
+/// The side panel's Session tab: what the live session runs with (model, permission mode, context window,
 /// working directory) and what it is doing now (subagents, background tasks, skills), plus its memory and MCP servers.
 /// Everything here comes off the stream the session already reads — system/init and the turn results.
 /// </summary>
@@ -37,12 +38,12 @@ internal sealed partial class HarnessUi
         SetRml("side-session", sb.ToString());
     }
 
-    private void AppendSessionHeader(StringBuilder sb, ClaudeSession s)
+    private void AppendSessionHeader(StringBuilder sb, AgentSession s)
     {
-        var model = s.Model is { Length: > 0 } m ? ClaudeModels.DisplayName(m) : "default model";
+        var model = s is CodexSession ? "ChatGPT · " + CodexModelName(s) : s.Model is { Length: > 0 } m ? ClaudeModels.DisplayName(m) : "default model";
         var mode = s.Context?.PermissionMode ?? s.Options.PermissionMode ?? "default";
         sb.Append($"<div class=\"row\"><div class=\"spacer ellipsis\" style=\"font-weight: bold;\">{Markup.E(model)}</div>")
-          .Append($"<div class=\"dim small\">{Markup.E(mode)} · ${s.TotalCostUsd:0.00}</div></div>");
+          .Append($"<div class=\"dim small\">{Markup.E(mode)}{(s.ReportsCost ? $" · ${s.TotalCostUsd:0.00}" : "")}</div></div>");
 
         sb.Append("<div class=\"row label\" style=\"margin-top: 8dp;\"><div class=\"spacer\">CONTEXT</div>");
         if (s.Usage is { ContextWindow: > 0 } u)
@@ -60,7 +61,7 @@ internal sealed partial class HarnessUi
             sb.Append($"<div class=\"mono small dim ellipsis\">{Markup.E(cwd.Replace(Home, "~", StringComparison.Ordinal))}</div>");
     }
 
-    private void AppendRunning(StringBuilder sb, ClaudeSession s)
+    private void AppendRunning(StringBuilder sb, AgentSession s)
     {
         var running = s.Items.Where(i => i is { Kind: TranscriptKind.Tool, ToolStatus: ToolStatus.Running, Background: false }
             && i.ToolName is "Task" or "Agent" or "Skill").ToList();
@@ -76,7 +77,7 @@ internal sealed partial class HarnessUi
     /// Shells the model sent to the background. Their tool call returns as soon as the shell starts, so the transcript
     /// cannot say whether one is still going: this lists what was started, not what is still running.
     /// </summary>
-    private static void AppendBackground(StringBuilder sb, ClaudeSession s)
+    private static void AppendBackground(StringBuilder sb, AgentSession s)
     {
         var started = s.Items.Where(i => i is { Kind: TranscriptKind.Tool, Background: true }).ToList();
         if (started.Count == 0)
@@ -87,7 +88,7 @@ internal sealed partial class HarnessUi
               .Append($"<div class=\"spacer ellipsis\" style=\"margin-left: 8dp;\">{Markup.E(Markup.Trim(ToolArg(item), 60))}</div></div>");
     }
 
-    private void AppendSkillsUsed(StringBuilder sb, ClaudeSession s)
+    private void AppendSkillsUsed(StringBuilder sb, AgentSession s)
     {
         var skills = new List<(string Name, ToolStatus Status)>();
         foreach (var item in s.Items)
@@ -122,7 +123,7 @@ internal sealed partial class HarnessUi
     /// The memory block costs a directory listing per path, and the panel is rebuilt every frame: cache it, and only
     /// look at the disk again when the project or its memory paths change, or every few seconds.
     /// </summary>
-    private void AppendMemory(StringBuilder sb, ClaudeSession s)
+    private void AppendMemory(StringBuilder sb, AgentSession s)
     {
         var key = (_current?.Info.Path ?? "") + "\n" + string.Join('\n', s.Context?.MemoryPaths ?? []);
         if (key == _memoryKey && (DateTime.UtcNow - _memoryTime).TotalSeconds < 5)
@@ -154,7 +155,7 @@ internal sealed partial class HarnessUi
         sb.Append(_memoryRml);
     }
 
-    private static void AppendMcp(StringBuilder sb, ClaudeSession s)
+    private static void AppendMcp(StringBuilder sb, AgentSession s)
     {
         if (s.Context is not { McpServers.Count: > 0 } ctx)
             return;

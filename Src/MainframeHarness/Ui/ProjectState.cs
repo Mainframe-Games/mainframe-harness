@@ -24,15 +24,15 @@ internal sealed class ProjectState(ProjectInfo info)
     public WorkflowInfo? Workflow { get; set; }
     public IReadOnlyList<DocLink> Docs { get; set; } = [];
     public bool DocsLoaded { get; set; }
-    public List<ClaudeSession> Sessions { get; } = [];
-    public Dictionary<ClaudeSession, IReadOnlyList<TranscriptItem>> History { get; } = [];
+    public List<AgentSession> Sessions { get; } = [];
+    public Dictionary<AgentSession, IReadOnlyList<TranscriptItem>> History { get; } = [];
     public int ActiveSession { get; set; } = -1;
     public IReadOnlyList<StoredSession> StoredSessions { get; set; } = [];
 
     /// <summary>Files dropped or pasted into the composer, not sent yet; their paths go with the next message.</summary>
     public List<string> Attachments { get; } = [];
 
-    public ClaudeSession? Active => ActiveSession >= 0 && ActiveSession < Sessions.Count ? Sessions[ActiveSession] : null;
+    public AgentSession? Active => ActiveSession >= 0 && ActiveSession < Sessions.Count ? Sessions[ActiveSession] : null;
 
     public int ChangeCount => Status?.Entries.Count ?? 0;
 

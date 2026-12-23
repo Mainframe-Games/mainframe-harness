@@ -266,10 +266,10 @@ internal sealed partial class OuiEventJson : System.Text.Json.Serialization.Json
 /// <summary>Where a block's events go in the harness (docs/design/openui.md).</summary>
 public static class OuiHost
 {
-    /// <summary>A <c>continue_conversation</c> goes through <see cref="Claude.ClaudeSession.Send"/>, which queues it
+    /// <summary>A <c>continue_conversation</c> goes through <see cref="Claude.AgentSession.Send"/>, which queues it
     /// mid-turn like a typed message; the http and https URLs come back for the caller to open; anything else does
     /// nothing here.</summary>
-    public static List<Uri> Deliver(Claude.ClaudeSession session, IEnumerable<OuiEvent> events)
+    public static List<Uri> Deliver(Claude.AgentSession session, IEnumerable<OuiEvent> events)
     {
         var open = new List<Uri>();
         foreach (var e in events)

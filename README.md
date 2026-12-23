@@ -50,6 +50,9 @@ PR and a Finder window. The harness puts all of that behind one project list:
   works as in the terminal.
 - The transcript shows messages (markdown), thinking, tool calls (click to expand their output), the plan, cost and
   model. A stop button interrupts the turn.
+- **Claude or ChatGPT per session:** pick a ChatGPT model in the model menu before the first message and the session
+  runs on OpenAI's [Codex CLI](https://github.com/openai/codex), on your ChatGPT plan. Transcript, permission prompts,
+  Stop, queued messages and worktrees work the same. Needs `codex`, logged in with `codex login`.
 - **Model picker** like Claude Code's: the composer shows the model in use (the one the session reports); click it, press
   ⇧⌘M or type `/model` to choose Default, Opus, Sonnet, Haiku, Fable 5.2 or any model id (`/model <name>` switches
   directly).
@@ -129,7 +132,7 @@ from the session's own output — `system/init` and each turn's result — so it
 
 ## Run it
 
-Requirements: macOS, the .NET 11 SDK, `git`. Optional: the `claude` CLI (sessions), `gh` (PRs and CI), `just`
+Requirements: macOS, the .NET 11 SDK, `git`. Optional: the `claude` CLI (sessions), the `codex` CLI (ChatGPT sessions), `gh` (PRs and CI), `just`
 (recipes), VS Code's `code` command, `ffmpeg` (dictation; the Whisper model downloads on first use).
 
 ```bash
@@ -158,6 +161,7 @@ projects until you open a folder or add a projects folder.
 Src/MainframeHarness.Core/   no engine dependency, unit tested
   Git/        git + gh porcelain parsers, diff and hunk patches, the lane graph
   Claude/     ClaudeSession (claude -p --input-format stream-json), the stream parser, the session store
+  Codex/      CodexSession (codex app-server), its items as transcript rows, the model list
   Projects/ Docs/ Workflow/ Just/ Launch/ Settings/ Process/
 Src/MainframeHarness/        the app (MainframeEngine NuGet package)
   HarnessApp.cs               Engine subclass: one UiLayer, one document
