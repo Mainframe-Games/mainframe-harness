@@ -277,6 +277,9 @@ public sealed class CodexSession(CodexSessionOptions options) : AgentSession(opt
         asked.Clear();
         editPaths.Clear();
         var usage = total is { } t ? Less(t, beforeTurn) : null;
+        // A stopped turn ends without completing the command it was running.
+        foreach (var open in Items.Where(i => i is { Kind: TranscriptKind.Tool, ToolStatus: ToolStatus.Running }))
+            open.ToolStatus = ToolStatus.Error;
         if (turn.Str("status") != "failed")
         {
             base.Apply(new ResultEvent(false, turn.Long("durationMs"), 0, SessionId, null, [], usage, NumTurns: 1));

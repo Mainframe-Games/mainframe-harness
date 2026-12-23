@@ -1,6 +1,6 @@
 # ChatGPT sessions, through Codex
 
-**Status:** built (2026-12-24), not yet run against the real Codex CLI
+**Status:** built (2026-12-24)
 **Milestone:** M16 (other models)
 
 ## Problem
@@ -86,4 +86,5 @@ In workspace-write, edits inside the project do not ask, so "ask" is looser than
 ## Testing
 
 `Tests/…/Codex/CodexTests.cs` runs real sessions against `fake-codex.sh`, a shell script that answers in the protocol.
-It was written from the published documentation and schema (Codex 0.180), not recorded from a real run.
+It was written from the published documentation and schema. The same flows were run by hand against the real
+Codex 0.180.0 on 2026-12-24: a turn, Allow, Deny, Stop, and resuming a thread with its history.

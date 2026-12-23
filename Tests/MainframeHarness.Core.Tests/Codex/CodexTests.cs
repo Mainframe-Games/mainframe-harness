@@ -132,6 +132,17 @@ public sealed class CodexTests : IDisposable
     }
 
     [Fact]
+    public void AStoppedCommandDoesNotStayRunning()
+    {
+        using var s = Session();
+        s.Send("wait");
+        Until(s, () => s.Items.Any(i => i.Kind == TranscriptKind.Tool));
+        s.Interrupt();
+        Until(s, () => s.State == SessionState.Idle);
+        Assert.Equal(ToolStatus.Error, s.Items.Single(i => i.Kind == TranscriptKind.Tool).ToolStatus);
+    }
+
+    [Fact]
     public void AMissingLoginOffersOne()
     {
         using var s = Session();

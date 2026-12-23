@@ -22,7 +22,8 @@ while IFS= read -r line; do
         *'run it'*)
           echo "{\"method\":\"item/started\",\"params\":{$T,\"turnId\":\"turn_1\",\"item\":{\"type\":\"commandExecution\",\"id\":\"c1\",\"command\":\"/bin/zsh -lc 'git push'\",\"commandActions\":[{\"type\":\"unknown\",\"command\":\"git push\"}],\"cwd\":\"/tmp\",\"status\":\"inProgress\"}}}"
           echo "{\"method\":\"item/commandExecution/requestApproval\",\"id\":\"ask-7\",\"params\":{$T,\"turnId\":\"turn_1\",\"itemId\":\"c1\",\"command\":\"/bin/zsh -lc 'git push'\",\"cwd\":\"/tmp\",\"reason\":\"Needs the network\"}}" ;;
-        *'wait'*) ;;
+        *'wait'*) # a stopped command gets no item/completed, as in the real Codex
+          echo "{\"method\":\"item/started\",\"params\":{$T,\"turnId\":\"turn_1\",\"item\":{\"type\":\"commandExecution\",\"id\":\"c1\",\"command\":\"sleep 40\",\"commandActions\":[],\"cwd\":\"/tmp\",\"status\":\"inProgress\"}}}" ;;
         *'log in'*) turn '"status":"failed","error":{"message":"401","codexErrorInfo":"unauthorized"}' ;;
         *)
           echo "{\"method\":\"item/agentMessage/delta\",\"params\":{$T,\"turnId\":\"turn_1\",\"itemId\":\"m1\",\"delta\":\"Hel\"}}"
