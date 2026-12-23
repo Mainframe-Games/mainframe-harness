@@ -29,7 +29,8 @@ just screenshots  # regenerate docs/images (README)
 
 - `Src/MainframeHarness.Core/` — everything that is not UI, no engine dependency, unit tested: `Git/` (git + gh
   porcelain parsers, patches, `GraphLayout`), `Claude/` (`ClaudeSession` over `claude -p --input-format stream-json`,
-  `StreamJsonParser`, `ClaudeSessionStore`), `Projects/`, `Docs/` (`MarkdownToRml`), `Workflow/`, `Just/`, `Launch/`,
+  `StreamJsonParser`, `ClaudeSessionStore`; `AgentSession` is the base both agents share), `Codex/` (`CodexSession` over
+  `codex app-server`, `CodexClient`), `Projects/`, `Docs/` (`MarkdownToRml`), `Workflow/`, `Just/`, `Launch/`,
   `Settings/`, `Process/`.
 - `Src/MainframeHarness/` — `HarnessApp : Engine` with one `UiLayer` and the `HarnessUi` document; `Ui/HarnessUi.*.cs`
   is one partial per area; `Assets/Harness/` holds `main.rml`, `harness.rcss` and the SVG icons. `Platform/MacNative.cs`

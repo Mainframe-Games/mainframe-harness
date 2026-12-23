@@ -474,7 +474,7 @@ table.md-table thead td { font-weight: bold; }
 .cbox.on { background-color: #3b82f6; border-color: #3b82f6; }
 .cbox img.ic-sm { width: 11dp; height: 11dp; image-color: #ffffff; }
 #workspace-menu { position: absolute; top: 84dp; left: 10dp; width: 220dp; z-index: 30; background-color: #1e2128; border: 1dp #343947; border-radius: 8dp; padding: 8dp 10dp; }
-#model-menu { position: absolute; bottom: 96dp; left: 400dp; width: 320dp; z-index: 30; background-color: #1e2128; border: 1dp #343947; border-radius: 8dp; padding: 8dp 10dp; }
+#model-menu { position: absolute; bottom: 96dp; left: 400dp; width: 320dp; max-height: 80%; overflow-y: auto; z-index: 30; background-color: #1e2128; border: 1dp #343947; border-radius: 8dp; padding: 8dp 10dp; }
 .mrow { padding: 6dp 8dp; border-radius: 6dp; cursor: pointer; }
 .mrow:hover { background-color: #262931; }
 .mrow.sel { background-color: #1e3a8a; }

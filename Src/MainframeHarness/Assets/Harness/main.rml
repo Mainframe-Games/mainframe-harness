@@ -62,7 +62,7 @@
           <div id="slash-menu" class="hidden"></div>
       <div id="composer-queue" class="row hidden"></div>
           <div id="composer-files" class="row hidden"></div>
-          <textarea id="composer-input" placeholder="Message Claude Code. Enter sends, Shift+Enter is a new line, hold Option+Space to dictate. Drop files or paste an image to attach."></textarea>
+          <textarea id="composer-input" placeholder="Type a message. Enter sends, Shift+Enter is a new line, hold Option+Space to dictate. Drop files or paste an image to attach."></textarea>
           <div class="row">
             <select id="perm-mode" title="Permission mode">
               <option value="auto">auto</option>

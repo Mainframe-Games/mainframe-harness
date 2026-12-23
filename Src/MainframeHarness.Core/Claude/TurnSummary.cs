@@ -33,13 +33,14 @@ public static class TurnSummary
         return (count / 1_000_000.0).ToString("0.0", CultureInfo.InvariantCulture) + "M";
     }
 
-    /// <summary>The line under a finished turn: "2m 34s · 120.0k in · 900 out · $0.0332".</summary>
-    public static string Line(long milliseconds, TokenUsage? usage, decimal costUsd)
+    /// <summary>The line under a finished turn: "2m 34s · 120.0k in · 900 out · $0.0332"; no cost where the agent reports none.</summary>
+    public static string Line(long milliseconds, TokenUsage? usage, decimal? costUsd)
     {
         var parts = new List<string> { Duration(milliseconds) };
         if (usage is { } u)
             parts.Add($"{Tokens(u.ContextTokens)} in · {Tokens(u.Output)} out");
-        parts.Add("$" + costUsd.ToString("0.####", CultureInfo.InvariantCulture));
+        if (costUsd is { } cost)
+            parts.Add("$" + cost.ToString("0.####", CultureInfo.InvariantCulture));
         return string.Join(" · ", parts);
     }
 }

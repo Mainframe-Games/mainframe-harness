@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using MainframeHarness.Core.Claude;
+using MainframeHarness.Core.Codex;
 using MainframeHarness.Core.Process;
 using MainframeHarness.Core.Settings;
 
@@ -31,7 +32,15 @@ internal sealed partial class HarnessUi
     private void RegisterSettingsActions(Action<string, Action<string?>> on)
     {
         on("pick-model", _ => { _modelMenuOpen = !_modelMenuOpen; RenderModel(); });
-        on("set-model", arg => SetModel(arg ?? ""));
+        on("set-model", arg =>
+        {
+            // From the composer's menu an empty ChatGPT session turns into a Claude one; Settings only sets the default.
+            if (!_settingsOpen && _current is { Active: CodexSession s } p && CanPickAgent(s))
+                ReplaceActive(p, new ClaudeSession(OptionsFor(s.Options.WorkingDirectory, null)));
+            SetModel(arg ?? "");
+            RenderSessions(force: true);
+        });
+        on("set-codex-model", arg => { if (arg is not null) SetCodexModel(arg); });
         on("custom-model", _ =>
         {
             _modelMenuOpen = false;
@@ -60,7 +69,13 @@ internal sealed partial class HarnessUi
             if (!_settings.AllowBypassPermissions && _settings.PermissionMode == "bypassPermissions")
                 _actions["settings-perm"]("auto");
             foreach (var s in _projects.SelectMany(p => p.Sessions))
-                s.UpdateOptions(s.Options with { AllowBypassPermissions = _settings.AllowBypassPermissions });
+            {
+                if (s is ClaudeSession c)
+                    c.UpdateOptions(c.Options with { AllowBypassPermissions = _settings.AllowBypassPermissions });
+                else if (!_settings.AllowBypassPermissions && s.Options.PermissionMode == "bypassPermissions")
+                    s.UpdateOptions(s.Options with { PermissionMode = "auto" }); // no flag of its own to take away
+            }
+
             SettingsChanged(rescan: false);
         });
         on("settings-file", _ => { SaveSettings(); _ui.Run(() => _launcher.OpenInVsCodeAsync(Core.Settings.HarnessSettings.DefaultPath), r => ReportResult(r, null)); });
@@ -105,27 +120,114 @@ internal sealed partial class HarnessUi
         return _defaultModelProbe is { } d ? ClaudeModels.DisplayName(d) : "Default";
     }
 
+    private CodexCatalog? _codex;
+    private DateTime _codexTime;
+    private bool _codexAsked;
+
+    /// <summary>Asks Codex for its login and models when the menu opens: every five minutes, or every few seconds while it has none to offer.</summary>
+    private void RefreshCodex()
+    {
+        if (_codexAsked || (DateTime.UtcNow - _codexTime).TotalSeconds < (_codex is { Models.Count: > 0 } ? 300 : 5))
+            return;
+        _codexAsked = true;
+        _ui.Run(() => CodexClient.CatalogAsync(ToolPath.Resolve("codex")), catalog =>
+        {
+            _codexAsked = false;
+            _codexTime = DateTime.UtcNow;
+            _codex = catalog;
+            RenderModel();
+        });
+    }
+
+    /// <summary>
+    /// A ChatGPT model for the active session alone: an empty one becomes a ChatGPT session, one already on ChatGPT
+    /// switches from its next message, and a Claude conversation stays with Claude.
+    /// </summary>
+    private void SetCodexModel(string model)
+    {
+        _modelMenuOpen = false;
+        if (_current is not { } p)
+        {
+            SetStatus("Pick a project first.", error: true);
+            return;
+        }
+
+        var active = p.Active ?? NewSession(p.Info.Path, null);
+        if (active is ClaudeSession && CanPickAgent(active))
+        {
+            active = new CodexSession(CodexOptionsFor(active.Options.WorkingDirectory, null, _settings.PermissionMode));
+            ReplaceActive(p, active);
+        }
+
+        if (active is CodexSession)
+        {
+            active.UpdateOptions(active.Options with { Model = model });
+            SetStatus($"Model: {CodexModelName(active)} (applies from the next message)");
+        }
+
+        RenderSessions(force: true);
+    }
+
+    /// <summary>The model a ChatGPT session runs next, by its name in Codex's list when that has been read.</summary>
+    private string CodexModelName(AgentSession s) =>
+        (s.Options.Model ?? s.Model) is not { } id ? "ChatGPT" : _codex?.Models.FirstOrDefault(m => m.Id == id)?.Name ?? id;
+
+    private void AppendCodexModels(StringBuilder sb, AgentSession? active)
+    {
+        sb.Append($"<div class=\"label\" style=\"margin-top: 8dp;\">CHATGPT{(_codex?.Account is { } account ? " · " + Markup.E(account) : "")}</div>");
+        if (_codex is null)
+            sb.Append("<div class=\"mrow dim small\">Asking Codex…</div>");
+        else if (!_codex.Installed)
+            sb.Append("<div class=\"mrow dim small\">Needs the Codex CLI, which did not start. Install it with: brew install --cask codex</div>");
+        else if (_codex.Account is null)
+            sb.Append($"<div class=\"mrow\" {Markup.Act("codex-login")}><div class=\"mname\">Log in…</div><div class=\"dim small\">Runs {AuthError.CodexLoginCommand} in the Terminal tab</div></div>");
+        else
+            foreach (var m in _codex.Models)
+            {
+                var sel = active is CodexSession && (active.Options.Model ?? active.Model) == m.Id;
+                sb.Append($"<div class=\"mrow{(sel ? " sel" : "")}\" {Markup.Act("set-codex-model", m.Id)}>")
+                  .Append($"<div class=\"mname\">{(sel ? Markup.Ok : "")} {Markup.E(m.Name)}</div><div class=\"dim small\">{Markup.E(m.Description)}</div></div>");
+            }
+    }
+
     private void RenderModel()
     {
         // The running session's report (system init) is the truth; remember it for the choice it ran with.
-        if (_current?.Active is { Model: { } running } active)
+        var active = _current?.Active;
+        var codex = active is CodexSession;
+        if (active is ClaudeSession { Model: { } running })
             _settings.ResolvedModels[active.Options.Model ?? ""] = running;
-        var label = ModelLabel(_settings.Model);
-        SetRml("model-btn", $"{Markup.Icon("claude", "c-amber")}{Markup.E(label)}");
+        SetRml("model-btn", codex
+            ? $"{Markup.Icon("terminal", "c-green")}{Markup.E(CodexModelName(active!))}"
+            : $"{Markup.Icon("claude", "c-amber")}{Markup.E(ModelLabel(_settings.Model))}");
         SetHidden("model-menu", !_modelMenuOpen);
         if (!_modelMenuOpen) return;
-        var sb = new StringBuilder("<div class=\"label\">MODEL</div>");
+        RefreshCodex();
+        var sb = new StringBuilder();
+        // Once a conversation has started it stays with its agent, so only that agent's models are offered.
+        var free = active is null || CanPickAgent(active);
+        if (free || !codex)
+            AppendClaudeModels(sb, codex);
+        if (free || codex)
+            AppendCodexModels(sb, active);
+        sb.Append(free
+            ? "<div class=\"dim small\" style=\"margin-top: 6dp;\">Claude or ChatGPT is picked per session, before its first message.</div>"
+            : "<div class=\"dim small\" style=\"margin-top: 6dp;\">Applies from the next message; the session resumes with the new model.</div>");
+        SetRml("model-menu", sb.ToString());
+    }
+
+    private void AppendClaudeModels(StringBuilder sb, bool codex)
+    {
+        sb.Append("<div class=\"label\">CLAUDE</div>");
         foreach (var (id, name, description) in Models)
         {
-            var sel = (id.Length == 0 ? null : id) == _settings.Model;
+            var sel = !codex && (id.Length == 0 ? null : id) == _settings.Model;
             var detail = id.Length == 0 ? $"Your Claude Code default: {ModelLabel(null)}" : description;
             sb.Append($"<div class=\"mrow{(sel ? " sel" : "")}\" {Markup.Act("set-model", id)}>")
               .Append($"<div class=\"mname\">{(sel ? Markup.Ok : "")} {Markup.E(name)}</div><div class=\"dim small\">{Markup.E(detail)}</div></div>");
         }
 
-        sb.Append($"<div class=\"mrow\" {Markup.Act("custom-model")}><div class=\"mname\">Custom…</div><div class=\"dim small\">Any model id</div></div>")
-          .Append("<div class=\"dim small\" style=\"margin-top: 6dp;\">Applies from the next message; the session resumes with the new model.</div>");
-        SetRml("model-menu", sb.ToString());
+        sb.Append($"<div class=\"mrow\" {Markup.Act("custom-model")}><div class=\"mname\">Custom…</div><div class=\"dim small\">Any model id</div></div>");
     }
 
     private void RenderSettings()
