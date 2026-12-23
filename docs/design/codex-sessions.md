@@ -56,6 +56,9 @@ In workspace-write, edits inside the project do not ask, so "ask" is looser than
 
 ## Limits
 
+- **Always** shows only when Codex offers `acceptForSession`. For a command that has to leave the sandbox Codex 0.180
+  offers a permanent rule instead (`acceptWithExecpolicyAmendment`); the harness does not use it, so the prompt has
+  only Allow and Deny.
 - A session stays with the agent it started on. No carrying a conversation across.
 - No skills, memory, MCP list, `/` menu, OpenUI blocks or cost on a ChatGPT session.
 - A closed ChatGPT tab is not in the "Resume a session" list; `codex resume` in a terminal has it.
@@ -87,4 +90,5 @@ In workspace-write, edits inside the project do not ask, so "ask" is looser than
 
 `Tests/…/Codex/CodexTests.cs` runs real sessions against `fake-codex.sh`, a shell script that answers in the protocol.
 It was written from the published documentation and schema. The same flows were run by hand against the real
-Codex 0.180.0 on 2026-12-24: a turn, Allow, Deny, Stop, and resuming a thread with its history.
+Codex 0.180.0 on 2026-12-24: a turn, Allow, Deny, an edit prompt, Stop, and resuming
+a thread with its history.
