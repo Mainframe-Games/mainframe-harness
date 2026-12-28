@@ -1,4 +1,4 @@
-/* Mainframe Harness theme: the Mainframe editor's dark palette. Sizes in dp (the layer is pinned to the display DPI). */
+/* Mainframe Harness theme: Mainframe Engine's dark palette. Sizes in dp (the layer is pinned to the display DPI). */
 
 body {
     font-family: Geist;

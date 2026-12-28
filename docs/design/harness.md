@@ -7,8 +7,7 @@
 
 One desktop app for every project in `~/mainframe`. Pick a project, talk or dictate to Claude Code about it, open its
 code in VS Code, read its docs, and drive its Git, all from one window. The app is built on Mainframe Engine: an
-`Engine` subclass with an RmlUi UI, the same way the editor works today and the Music and Video apps will
-(engine ADR 0291).
+`Engine` subclass with an RmlUi UI.
 
 ## Why
 
@@ -40,7 +39,7 @@ proposals, not the owner's words:
 - Reimplementing Claude Code. The harness drives the real `claude` CLI and shows its output; it never rebuilds tools,
   permissions or skills itself.
 - A merge conflict editor in v1. Conflicts open in VS Code.
-- A scene or game editor. Game mode is frozen (ADR 0291) and this app does not bring it back.
+- A scene or game editor. The engine has its own in-game edit mode.
 - Windows and Linux in v1 (proposal: macOS first, since that is where the owner works; nothing may block the other two).
 
 ## Anti-goals
@@ -50,7 +49,7 @@ It has failed, even if it works, if:
 - Git operations are slower or riskier than the terminal. Anything destructive asks first.
 - It lags the CLI: a new Claude Code feature needs a harness release before it can be used.
 - It burns CPU or GPU while idle in the background all day.
-- It becomes a second editor that has to be kept alive on every engine bump, the way Game mode was.
+- It becomes an app that has to be kept alive on every engine bump.
 
 ## Layout
 
@@ -117,13 +116,13 @@ UI; they are not considered because the point is to run on the engine.
 
 | | Approach | Trade-off |
 |---|---|---|
-| A | The engine as the `engine/` git submodule, like the editor and the planned Music and Video apps (ADR 0289 layout) | Same layout as the other tool apps; render-test helpers available from source. Submodule upkeep. |
+| A | The engine as the `engine/` git submodule | Render-test helpers available from source. Submodule upkeep. |
 | **B** | The `MainframeEngine` NuGet package, like the showcase | Simplest build; only released engine versions; no render-test host. |
 
 ### Parts
 
 - **Shell:** `HarnessApp : Engine`, a `SceneTree` with `UiLayer`s and RmlUi documents under `Assets/Harness/`. Icon
-  buttons with tooltips throughout, as in the editor.
+  buttons with tooltips throughout.
 - **Projects:** scan `~/mainframe` (configurable roots) for folders with `.git`; pinned order and hidden projects in
   the user settings (`UserDataPaths`). Status refresh on file changes (the engine's `DebouncedFileWatcher`) and on
   window focus.
@@ -184,7 +183,7 @@ UI; they are not considered because the point is to run on the engine.
   the next message, on their own lines; Claude Code reads them from there, as it does with a path dropped on a
   terminal.
 - **Dictation:** push-to-talk (proposal: hold ⌥Space; plain Space types spaces) records the microphone and transcribes
-  with Whisper.net on the device, already used by the editor's video mode. The words appear in the composer while they
+  with Whisper.net on the device. The words appear in the composer while they
   are spoken: a background loop re-transcribes the take so far every few hundred milliseconds, and releasing runs one
   last pass over the whole take. The text lands in the composer for review; it is never sent on its own. The model
   downloads on first use, and the first pass of a session waits for it to load.

@@ -10,8 +10,8 @@ namespace MainframeHarness.Dictation;
 /// Push-to-talk dictation: records the default microphone with ffmpeg (avfoundation on macOS) as raw 16 kHz mono PCM,
 /// and transcribes it on the device with Whisper.net. While recording, a background loop re-transcribes everything
 /// heard so far into <see cref="PartialText"/> so the words appear as they are spoken; the release runs one last pass
-/// over the whole take. The model is shared with the Mainframe editor (~/.mainframe/models/ggml-base.en.bin) and
-/// downloaded on first use when missing.
+/// over the whole take. The model (~/.mainframe/models/ggml-base.en.bin) is downloaded on first use when
+/// missing.
 /// </summary>
 public sealed partial class DictationRecorder : IDisposable
 {

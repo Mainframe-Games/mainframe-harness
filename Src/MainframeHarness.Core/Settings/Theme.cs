@@ -31,7 +31,7 @@ public static class Themes
     ];
 
     /// <summary>The look the harness shipped with: slate-blue surfaces, a blue accent. Substitutes nothing.</summary>
-    public static Theme Mainframe { get; } = new("mainframe", "Mainframe", "Slate blue, the Mainframe editor's palette",
+    public static Theme Mainframe { get; } = new("mainframe", "Mainframe", "Slate blue, Mainframe Engine's palette",
         new Dictionary<string, string>(StringComparer.Ordinal));
 
     public static Theme Graphite { get; } = Of("graphite", "Graphite", "Neutral grey, no colour cast, a monochrome accent",

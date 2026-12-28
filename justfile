@@ -29,7 +29,7 @@ shot out *args:
     dotnet run --project {{app}} -- --screenshot {{out}} --frames 180 {{args}}
 
 # Projects the README shots list: public repositories only
-public := "mainframe-engine,mainframe-editor,mainframe-engine-showcase,mainframe-harness,workflow"
+public := "mainframe-engine,mainframe-engine-showcase,mainframe-harness,workflow"
 
 # The README screenshots in docs/images (needs a display; project defaults to the engine checkout next to this one)
 screenshots project=(justfile_directory() / "../mainframe-engine"):
