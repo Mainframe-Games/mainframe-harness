@@ -13,7 +13,7 @@ internal sealed record MenuEntry(string? Title, string? Command = null, string K
 internal enum MenuMods : ulong { None = 0, Shift = 1 << 17, Ctrl = 1 << 18, Option = 1 << 19, Cmd = 1 << 20 }
 
 /// <summary>
-/// The macOS menu bar and folder picker over the Objective-C runtime (no package; the editor's Trash does the same).
+/// The macOS menu bar and folder picker over the Objective-C runtime (no package).
 /// Menu clicks queue their command; the UI drains <see cref="Commands"/> once per frame on the main thread.
 /// </summary>
 internal static unsafe partial class MacNative
